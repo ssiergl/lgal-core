@@ -1,0 +1,56 @@
+<!-- SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+<p align="center"><a href="https://github.com/ssiergl/lgal-brand"><img src="https://raw.githubusercontent.com/ssiergl/lgal-brand/main/logo/lgal-plaque.svg" width="200" alt="LG Aquatic Life"></a></p>
+
+# LGAL Core
+
+*English · [Deutsch](README.de.md)*
+
+The shared firmware base of the **LG Aquatic Life** devices: an ESP-IDF component for the
+ESP32-S3 that each device repository includes as a Git submodule under
+`components/lgal_core`. It started in the [LGAL Doser](https://github.com/ssiergl/lgal-doser)
+and keeps its history from there.
+
+## What it does
+
+- **Network:** Ethernet (W5500) as the main connection, Wi-Fi as fallback, setup access point
+  with captive portal, mDNS, time via NTP.
+- **Web server:** HTTP API with sign-in (admin password, API keys, engineering area),
+  WebSocket, the maintenance, setup and login pages with their translations.
+- **Updates over the network:** upload, release manifest with stable and beta channel,
+  rollback when a new image does not become reachable.
+- **MQTT** with TLS, settings, RAM log, event hook, status LED and button.
+
+Everything a device does on its own (its hardware, its API, its web UI) stays in the device
+repository.
+
+## Use in a device
+
+```sh
+# in the device repository
+git submodule add https://github.com/ssiergl/lgal-core.git components/lgal_core
+```
+
+Clone a device with `git clone --recursive`, or run `git submodule update --init` in an
+existing checkout. A newer core: `git submodule update --remote components/lgal_core` and a
+commit in the device repository.
+
+The device provides:
+
+| What | Where |
+|---|---|
+| `CONFIG_LGAL_DEVICE_TYPE` (e.g. `doser`): host name `lgal-<type>-xxxx`, MQTT namespace | `sdkconfig.defaults` |
+| `CONFIG_LGAL_PRODUCT_NAME`: mDNS service name until the device has a name | `sdkconfig.defaults` |
+| `CONFIG_LGAL_OTA_SOURCE`, `CONFIG_LGAL_OTA_SOURCE_BETA`: release manifests | `sdkconfig.defaults` |
+| `LGAL_BOARD_ID`, `LGAL_BOARD_MODEL`: compile definitions of the board | project `CMakeLists.txt` |
+| The [brand repository](https://github.com/ssiergl/lgal-brand) as submodule `brand/` (or `LGAL_BRAND_DIR`) | device repository |
+| Hooks: OTA guard and lock, home page, links and info of the maintenance page, its own texts (`sysapi::add_i18n`) | application code |
+
+The headers in `include/lgal/` describe each module. ESP-IDF 6.1 or newer; the managed
+components are listed in `idf_component.yml`.
+
+## License
+
+GPL-3.0-or-later, see [LICENSE](LICENSE). The logo belongs to the brand repository and is not
+covered by this license.
