@@ -48,7 +48,22 @@ The device provides:
 | Hooks: OTA guard and lock, home page, links and info of the maintenance page, its own texts (`sysapi::add_i18n`) | application code |
 
 The headers in `include/lgal/` describe each module. ESP-IDF 6.1 or newer; the managed
-components are listed in `idf_component.yml`.
+components are listed in `idf_component.yml`. A minimal device with all of it is
+`tests/firmware/`: its `sdkconfig.defaults` lists the ESP-IDF options the core needs, its
+`main.cpp` starts every module and sets each hook.
+
+## Tests
+
+| What | Run |
+|---|---|
+| Host tests of the parts without ESP-IDF calls: JSON, sign-in, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
+| Fuzzer of the parsers that see input from outside the device | `tests/fuzz/run.sh [rounds] [seed]` |
+| Static analysis | `tests/lint/cppcheck.sh` |
+| Build check of the minimal device (the folder of the core must be named `lgal_core`) | `idf.py -C tests/firmware -DLGAL_BRAND_DIR=<lgal-brand checkout> build` |
+
+The CI runs all of it on each push and pull request, every job in Debian
+(`.github/workflows/ci.yml`). For the devices: their fuzzer builds on the engine in
+`tests/fuzz/fuzz.h`, their CI installs ESP-IDF with `.github/actions/esp-idf`.
 
 ## License
 
