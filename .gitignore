@@ -1,2 +1,6 @@
 .DS_Store
 build/
+tests/firmware/sdkconfig
+tests/firmware/sdkconfig.old
+tests/firmware/managed_components/
+tests/firmware/dependencies.lock

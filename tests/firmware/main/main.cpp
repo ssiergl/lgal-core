@@ -1,0 +1,125 @@
+// SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Build check of the core (tests/firmware): starts every module the way a device does and
+// sets each hook once, so the compiler and the linker see all of the core. The pins are
+// examples of an ESP32-S3 board; the image is not meant for a real device.
+#include <string>
+
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "lgal/auth.h"
+#include "lgal/button.h"
+#include "lgal/captive.h"
+#include "lgal/device.h"
+#include "lgal/entropy.h"
+#include "lgal/events.h"
+#include "lgal/http.h"
+#include "lgal/json.h"
+#include "lgal/led.h"
+#include "lgal/logbuf.h"
+#include "lgal/mqtt.h"
+#include "lgal/net.h"
+#include "lgal/netapi.h"
+#include "lgal/ota.h"
+#include "lgal/settings.h"
+#include "lgal/setup.h"
+#include "lgal/sysapi.h"
+#include "lgal/timesync.h"
+#include "lgal/ws.h"
+
+namespace {
+
+const char* TAG = "test";
+bool s_busy = false;  // the device's own work, e.g. a running actuator
+
+void log_event(const char* code, lgal::events::By, int32_t value) {
+    ESP_LOGI(TAG, "Event %s (%ld)", code, static_cast<long>(value));
+}
+
+esp_err_t home_page(httpd_req_t* req) { return lgal::http::send_json(req, "{\"device\":\"test\"}"); }
+
+void write_status(lgal::Json& j) { j.kv("uptime_s", static_cast<int64_t>(xTaskGetTickCount() / configTICK_RATE_HZ)); }
+
+const char* on_ping(int, const lgal::JsonValue&, lgal::Json& reply) {
+    reply.kv("pong", true);
+    return nullptr;
+}
+
+void on_connect(lgal::mqtt::Session& s) { s.subscribe(s.base() + "/cmd/#"); }
+
+void on_data(const char* topic, int topic_len, const char*, int data_len, bool) {
+    ESP_LOGI(TAG, "MQTT %.*s (%d bytes)", topic_len, topic, data_len);
+}
+
+}  // namespace
+
+extern "C" void app_main(void) {
+    lgal::entropy::init();
+    lgal::led::Config led{};
+    led.red = GPIO_NUM_4;
+    led.green = GPIO_NUM_5;
+    led.blue = GPIO_NUM_6;
+    lgal::led::init(led);
+
+    lgal::logbuf::init();
+    ESP_ERROR_CHECK(lgal::settings::init());
+    lgal::device::init();
+    lgal::auth::init();
+    lgal::events::set_hook(log_event);
+
+    lgal::net::EthConfig eth{};
+    eth.spi_host = SPI2_HOST;
+    eth.mosi = GPIO_NUM_11;
+    eth.miso = GPIO_NUM_13;
+    eth.sclk = GPIO_NUM_12;
+    eth.cs = GPIO_NUM_10;
+    eth.int_gpio = GPIO_NUM_9;
+    eth.clock_mhz = CONFIG_LGAL_ETH_SPI_CLOCK_MHZ;
+    ESP_ERROR_CHECK(lgal::net::init(eth));
+    lgal::captive::start();
+    lgal::timesync::RtcHooks rtc;  // no RTC on this board
+    rtc.read = [](int64_t*) { return false; };
+    rtc.write = [](int64_t, bool) { return false; };
+    lgal::timesync::init(rtc, CONFIG_LGAL_TIMEZONE, CONFIG_LGAL_NTP_SERVER, [](const char* tz) { return tz[0] != 0; });
+    lgal::mqtt::set_handlers(on_connect, on_data);
+    if (lgal::mqtt::init() != ESP_OK) ESP_LOGE(TAG, "MQTT not available");
+    if (!lgal::settings::setup_completed()) lgal::net::start_setup_ap(false);
+
+    ESP_ERROR_CHECK(lgal::http::start());
+    httpd_handle_t server = lgal::http::handle();
+    lgal::auth::register_handlers(server);
+    lgal::sysapi::register_handlers(server);
+    lgal::netapi::register_handlers(server);
+    lgal::mqtt::register_handlers(server);
+    lgal::captive::register_handlers(server);
+    lgal::setup::register_handlers(server);
+    lgal::ws::set_status_writer(write_status);
+    lgal::ws::on_message("ping", on_ping);
+    lgal::ws::register_handlers(server);
+    lgal::sysapi::set_home_page(home_page);
+    lgal::sysapi::add_link("setup", "Setup wizard", "/setup");
+    lgal::sysapi::add_info([](lgal::Json& j) { j.kv("board_rev", "1.0"); });
+    lgal::sysapi::add_i18n("i18n.add({en:{busy:'The device is busy'},de:{busy:'Das Gerät ist beschäftigt'}});");
+    lgal::sysapi::set_restart_hook([] { ESP_LOGI(TAG, "Restart"); });
+    lgal::ota::set_guard([](std::string& reason) {
+        if (!s_busy) return true;
+        reason = "busy";  // the pages translate it with the texts of add_i18n
+        return false;
+    });
+    lgal::ota::set_lock_hook([](bool locked) { ESP_LOGI(TAG, "OTA lock %d", locked); });
+    lgal::ota::set_change_hook([] { lgal::ws::notify(); });
+    lgal::ota::register_handlers(server);
+    lgal::ota::start_rollback_guard([] { return lgal::http::handle() != nullptr; });
+
+    lgal::button::Config btn{};
+    btn.gpio = GPIO_NUM_0;
+    btn.on_setup_ap = [] { lgal::net::start_setup_ap(true); };
+    btn.on_factory_reset = [] { lgal::settings::factory_reset(); };
+    lgal::button::init(btn);
+
+    vTaskDelay(pdMS_TO_TICKS(1500));
+    lgal::led::set(lgal::led::State::Boot, false);
+    ESP_LOGI(TAG, "%s (board %s) ready", LGAL_BOARD_MODEL, LGAL_BOARD_ID);
+}
