@@ -6,16 +6,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LG Aquatic Life – Setup</title>
-<link rel="icon" href="/ui/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/ui/apple-touch-icon.png">
-<link rel="stylesheet" href="/ui/lgal.css">
+<link rel="icon" href="ui/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="ui/apple-touch-icon.png">
+<link rel="stylesheet" href="ui/lgal.css">
 <script>
 // colour theme as chosen in the web UI (otherwise the system setting)
 try{const t=localStorage.getItem('lgal.theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}
 </script>
 <style>
 /* Colours, cards, fields, buttons, the reef and the background logo come from the web UI
-   (/ui/lgal.css, public: the shared design from the brand repository), so the setup looks like the pages behind it. */
+   (ui/lgal.css, public: the shared design from the brand repository), so the setup looks like the pages behind it. */
 body{min-height:100vh;min-height:100dvh}
 .mark{--head-h:56px}
 @media (max-width:939px){  /* no bottom bar here: the reef sits on the bottom edge */
@@ -53,13 +53,13 @@ label.opt{display:flex;align-items:center;color:var(--text);font-size:15px;font-
 ul{padding-left:20px}
 #lang{position:absolute;top:14px;right:16px;z-index:2}
 </style>
-<script src="/flags.js"></script>
-<script src="/i18n.js"></script>
+<script src="flags.js"></script>
+<script src="i18n.js"></script>
 </head>
 <body>
 <div id="lang"></div>
 <div class="sea" aria-hidden="true"></div>
-<img class="mark" src="/ui/logo.svg" alt="" aria-hidden="true" onerror="this.remove()">
+<img class="mark" src="ui/logo.svg" alt="" aria-hidden="true" onerror="this.remove()">
 <main>
 <div class="head"><h1 data-i18n="title"></h1><p class="mut" id="stepno"></p>
 <div class="progress" id="bar"></div></div>
@@ -121,7 +121,7 @@ ul{padding-left:20px}
 <div class="nav" id="nav"><button type="button" class="sec" id="back" data-i18n="back"></button><button type="button" id="next" data-i18n="next"></button></div>
 </main>
 <script type="module">
-import { drawReef } from '/ui/lib/reef.js';
+import { drawReef } from './ui/lib/reef.js';
 drawReef(document.querySelector('.sea'));
 </script>
 <script>
@@ -646,7 +646,7 @@ let step=0,S=null,NS=null,T=null,timer=null,done=false,signedIn=false;
 async function api(method,path,body){
   const o={method,cache:'no-store'};if(body!==undefined){o.body=JSON.stringify(body);o.headers={'Content-Type':'application/json'}}
   const r=await fetch(path,o);let j={};try{j=await r.json()}catch(e){}
-  if(r.status===401){location.href='/login?next=/setup';throw new Error('login')}
+  if(r.status===401){location.href='login?next=setup';throw new Error('login')}
   if(!r.ok){const e=new Error(i18n.error(j,r.status));e.body=j;throw e}return j;
 }
 function msg(id,txt,cls){const m=$(id);m.className='msg '+(cls||'err');m.textContent=txt}
@@ -686,14 +686,14 @@ function showPw(){$('pw_set').hidden=!S.password_set;$('f_pw').hidden=S.password
 // First admin password with the device password from the label; then sign in once with it
 $('f_pw').onsubmit=async e=>{e.preventDefault();
   if($('pw1').value!==$('pw2').value){msg('pw_msg',t('pw.mismatch'));return}
-  try{await api('POST','/api/v1/auth/claim',{device_password:$('pw0').value.trim(),new:$('pw1').value,language:i18n.lang});
-    ['pw0','pw1','pw2'].forEach(i=>$(i).value='');location.href='/login?next=/setup&first=1'}
+  try{await api('POST','api/v1/auth/claim',{device_password:$('pw0').value.trim(),new:$('pw1').value,language:i18n.lang});
+    ['pw0','pw1','pw2'].forEach(i=>$(i).value='');location.href='login?next=setup&first=1'}
   catch(err){const c=err.body&&err.body.error&&err.body.error.code;if(c==='password_already_set')location.reload();else msg('pw_msg',err.message)}};
 // 3 network
 const via=()=>document.querySelector('[name=via]:checked').value;
 document.querySelectorAll('[name=via]').forEach(r=>r.onchange=()=>{$('wbox').hidden=via()!=='wlan';netStatus()});
 async function netStatus(){
-  try{NS=await api('GET','/api/v1/net/status')}catch(e){return}
+  try{NS=await api('GET','api/v1/net/status')}catch(e){return}
   const L=NS.lan,W=NS.wlan;let txt,good=false;
   if(W.state==='connected'&&W.ip){txt=t('net.wlan.ok',{s:esc(W.ssid),ip:W.ip});good=true}
   if(L.ip){txt=t('net.lan.ok',{ip:L.ip})+(txt?'<br>'+txt:'');good=true}
@@ -703,8 +703,8 @@ async function netStatus(){
 }
 $('scan').onclick=async()=>{
   $('scan').disabled=true;msg('scan_msg',t('net.scan.run'),'mut');$('nets').innerHTML='';
-  try{await api('POST','/api/v1/net/scan').catch(e=>{if(!(e.body&&e.body.error&&e.body.error.code==='busy'))throw e});
-    let r;for(let i=0;i<40;i++){await sleep(750);r=await api('GET','/api/v1/net/scan');if(r.state!=='running')break}
+  try{await api('POST','api/v1/net/scan').catch(e=>{if(!(e.body&&e.body.error&&e.body.error.code==='busy'))throw e});
+    let r;for(let i=0;i<40;i++){await sleep(750);r=await api('GET','api/v1/net/scan');if(r.state!=='running')break}
     $('scan_msg').textContent=r.networks&&r.networks.length?'':t('net.scan.none');
     $('nets').innerHTML=(r.networks||[]).map((n,i)=>`<button type="button" data-i="${i}"><span>${n.secure?'🔒 ':''}${esc(n.ssid)}</span><span class="mut">${n.rssi} dBm</span></button>`).join('');
     $('nets').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('ssid').value=r.networks[b.dataset.i].ssid;$('nets').innerHTML='';$('wpw').focus()});
@@ -712,11 +712,11 @@ $('scan').onclick=async()=>{
 };
 $('wtest').onclick=async()=>{
   const ssid=$('ssid').value,pw=$('wpw').value;$('wtest').disabled=true;msg('net_msg',t('net.testing',{s:ssid}),'mut');
-  try{await api('POST','/api/v1/net/wlan/test',{ssid,password:pw,dhcp:true});
-    let r;for(let i=0;i<60;i++){await sleep(1000);r=await api('GET','/api/v1/net/wlan/test');if(r.state!=='running')break}
+  try{await api('POST','api/v1/net/wlan/test',{ssid,password:pw,dhcp:true});
+    let r;for(let i=0;i<60;i++){await sleep(1000);r=await api('GET','api/v1/net/wlan/test');if(r.state!=='running')break}
     if(r.state!=='ok'){msg('net_msg',t('net.fail',{r:t('r.'+(r.reason||'timeout'))}));return}
     // LAN stays preferred; Wi-Fi takes over without cable
-    await api('PUT','/api/v1/net/settings',{mode:'auto',wlan:{ssid,password:pw,dhcp:true}});
+    await api('PUT','api/v1/net/settings',{mode:'auto',wlan:{ssid,password:pw,dhcp:true}});
     msg('net_msg',t('net.saved'),'ok');
   }catch(e){msg('net_msg',e.message)}finally{$('wtest').disabled=false;netStatus()}
 };
@@ -726,7 +726,7 @@ function buildZones(){
 }
 $('tz').onchange=()=>{$('tzc_box').hidden=$('tz').value!=='c'};
 async function loadTime(){
-  try{T=await api('GET','/api/v1/system/time')}catch(e){msg('time_msg',e.message);return}
+  try{T=await api('GET','api/v1/system/time')}catch(e){msg('time_msg',e.message);return}
   let i=ZONES.findIndex(z=>z[1]===T.timezone);
   if(!S.completed){  // first setup: suggest the browser's zone
     const b=(Intl.DateTimeFormat().resolvedOptions().timeZone)||'';const k=ZONES.findIndex(z=>z[2].includes(b));if(k>=0)i=k}
@@ -739,15 +739,15 @@ async function loadTime(){
 async function saveTime(){
   const b={timezone:$('tz').value==='c'?$('tzc').value.trim():ZONES[+$('tz').value][1],ntp_server:$('ntp').value.trim()};
   if(!$('usebr_box').hidden&&$('usebr').checked)b.utc=Math.floor(Date.now()/1000);
-  await api('PUT','/api/v1/system/time',b);
+  await api('PUT','api/v1/system/time',b);
 }
 // 5 finish
 async function loadDone(){
-  try{const j=await api('GET','/api/v1/setup');S.completed=j.completed;urls('urls',j.urls);
+  try{const j=await api('GET','api/v1/setup');S.completed=j.completed;urls('urls',j.urls);
     if(j.completed&&!done)msg('done_msg',t('done.again'),'mut');}catch(e){msg('done_msg',e.message)}
 }
 async function complete(){
-  try{const j=await api('POST','/api/v1/setup/complete');done=true;S.completed=true;
+  try{const j=await api('POST','api/v1/setup/complete');done=true;S.completed=true;
     urls('urls2',j.urls);$('done_todo').hidden=true;$('done_ok').hidden=false;
     $('done_ap').textContent=t('done.ap',{s:j.ap_off_in_s});$('done_msg').textContent='';$('back').hidden=true;updNext();
   }catch(e){msg('done_msg',e.message)}
@@ -765,10 +765,10 @@ i18n.onChange(build);
 // Steps 1 and 2 work without sign-in. Once an admin password exists the wizard needs a
 // session; after the first sign-in it goes on with the network.
 i18n.init('lang').then(async()=>{
-  let A;try{A=await api('GET','/api/v1/auth/status')}catch(e){return}
+  let A;try{A=await api('GET','api/v1/auth/status')}catch(e){return}
   signedIn=A.logged_in&&A.via==='session';
-  if(A.password_set&&!signedIn){location.replace('/login?next=/setup');return}
-  if(signedIn){try{S=await api('GET','/api/v1/setup')}catch(e){return}}
+  if(A.password_set&&!signedIn){location.replace('login?next=setup');return}
+  if(signedIn){try{S=await api('GET','api/v1/setup')}catch(e){return}}
   else S={password_set:false,completed:A.setup_completed};
   build();show(signedIn&&!S.completed?2:0);
 });

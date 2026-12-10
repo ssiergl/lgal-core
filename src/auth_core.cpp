@@ -355,4 +355,42 @@ bool bearer_token(const char* header, char* out, size_t len) {
     return true;
 }
 
+bool to_root(const char* uri, char* out, size_t len) {
+    if (!out || len == 0) return false;
+    out[0] = '\0';
+    if (!uri) return false;
+    size_t depth = 0;
+    for (const char* p = uri + (*uri == '/'); *p && *p != '?' && *p != '#'; ++p) depth += *p == '/';
+    if (3 * depth + 1 > len) return false;
+    for (size_t i = 0; i < depth; ++i) std::memcpy(out + 3 * i, "../", 3);
+    out[3 * depth] = '\0';
+    return true;
+}
+
+bool login_location(const char* uri, bool engineering, char* out, size_t len) {
+    if (!to_root(uri, out, len)) return false;
+    size_t o = std::strlen(out);
+    const char* fixed = engineering ? "login?eng=1&next=" : "login?next=";
+    const size_t f = std::strlen(fixed);
+    if (o + f + 1 > len) return false;
+    std::memcpy(out + o, fixed, f + 1);
+    o += f;
+    static constexpr char kHex[] = "0123456789ABCDEF";
+    for (const char* p = uri + (*uri == '/'); *p; ++p) {
+        const unsigned char c = static_cast<unsigned char>(*p);
+        const bool plain = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                           (c != 0 && std::strchr("/-_.~", c) != nullptr);
+        if (o + (plain ? 1 : 3) + 1 > len) return false;
+        if (plain) {
+            out[o++] = static_cast<char>(c);
+        } else {
+            out[o++] = '%';
+            out[o++] = kHex[c >> 4];
+            out[o++] = kHex[c & 15];
+        }
+        out[o] = '\0';
+    }
+    return true;
+}
+
 }  // namespace lgal::auth

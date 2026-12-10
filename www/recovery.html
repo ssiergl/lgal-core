@@ -6,15 +6,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LG Aquatic Life – Maintenance</title>
-<link rel="icon" href="/ui/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/ui/apple-touch-icon.png">
-<link rel="stylesheet" href="/ui/lgal.css">
+<link rel="icon" href="ui/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="ui/apple-touch-icon.png">
+<link rel="stylesheet" href="ui/lgal.css">
 <script>
 // colour theme as chosen in the web UI (otherwise the system setting)
 try{const t=localStorage.getItem('lgal.theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}
 </script>
 <style>
-/* Colours, cards, buttons and fields come from the shared design (/ui/lgal.css). This page stays
+/* Colours, cards, buttons and fields come from the shared design (ui/lgal.css). This page stays
    plain on purpose: no logo, no reef, no transparency, no animation, no web UI scripts. Without
    the stylesheet it still works with the browser's own styles. */
 main{max-width:760px}
@@ -34,8 +34,8 @@ progress{width:100%;height:8px;margin-top:12px;accent-color:var(--acc)}
 pre.log{margin:12px 0 0;max-height:360px;overflow:auto;padding:10px;border-radius:10px;background:var(--card-2);
  font-size:12px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
-<script src="/flags.js"></script>
-<script src="/i18n.js"></script>
+<script src="flags.js"></script>
+<script src="i18n.js"></script>
 </head>
 <body>
 <main>
@@ -65,7 +65,7 @@ pre.log{margin:12px 0 0;max-height:360px;overflow:auto;padding:10px;border-radiu
 <h2 data-i18n="sec.diag"></h2>
 <div class="row">
 <button class="sec" id="logbtn" data-i18n="btn.log"></button>
-<a class="btn sec" href="/api/v1/system/coredump" id="cdlink" data-i18n="btn.coredump" hidden></a>
+<a class="btn sec" href="api/v1/system/coredump" id="cdlink" data-i18n="btn.coredump" hidden></a>
 <button class="sec" id="reboot" data-i18n="btn.reboot"></button>
 </div>
 <pre class="log" id="log" hidden></pre>
@@ -509,11 +509,11 @@ function render(){
     row('i.coredump',s.coredump?`<span class="err">${t('i.coredump.yes')}</span>`:t('i.coredump.no'));
   $('cdlink').hidden=!s.coredump;
   // Translate link names via the id, otherwise show the firmware's English name
-  $('links').innerHTML=(j.links||[]).map(l=>{const k='link.'+l.id,x=t(k);return `<li><a href="${esc(l.path)}">${esc(x===k?l.name:x)}</a></li>`}).join('');
+  $('links').innerHTML=(j.links||[]).map(l=>{const k='link.'+l.id,x=t(k);return `<li><a href="${esc(l.path.replace(/^\/+/,'')||'./')}">${esc(x===k?l.name:x)}</a></li>`}).join('');
   $('links-card').hidden=!(j.links||[]).length;
 }
 async function loadInfo(){
-  try{const r=await fetch('/api/v1/system/info',{cache:'no-store'});info=await r.json()}
+  try{const r=await fetch('api/v1/system/info',{cache:'no-store'});info=await r.json()}
   catch(e){info={err:String(e)}}
   render();
 }
@@ -521,7 +521,7 @@ $('up').onclick=()=>{
   const file=$('fw').files[0],msg=$('upmsg');
   if(!file){msg.className='msg err';msg.textContent=t('up.nofile');return}
   const xhr=new XMLHttpRequest();
-  xhr.open('POST','/api/v1/ota/firmware');
+  xhr.open('POST','api/v1/ota/firmware');
   xhr.setRequestHeader('Content-Type','application/octet-stream');
   $('prog').hidden=false;$('up').disabled=true;msg.className='msg';msg.textContent=t('up.sending');
   xhr.upload.onprogress=e=>{if(e.lengthComputable)$('prog').value=e.loaded/e.total*100};
@@ -533,8 +533,8 @@ $('up').onclick=()=>{
   xhr.onerror=()=>{msg.className='msg err';msg.textContent=t('up.conn');$('up').disabled=false};
   xhr.send(file);
 };
-$('logbtn').onclick=async()=>{const r=await fetch('/api/v1/system/log',{cache:'no-store'});const p=$('log');p.textContent=await r.text();p.hidden=false;p.scrollTop=p.scrollHeight};
-$('reboot').onclick=async()=>{if(!confirm(t('reboot.confirm')))return;await fetch('/api/v1/system/reboot',{method:'POST'});$('upmsg').textContent=t('reboot.busy');setTimeout(()=>location.reload(),15000)};
+$('logbtn').onclick=async()=>{const r=await fetch('api/v1/system/log',{cache:'no-store'});const p=$('log');p.textContent=await r.text();p.hidden=false;p.scrollTop=p.scrollHeight};
+$('reboot').onclick=async()=>{if(!confirm(t('reboot.confirm')))return;await fetch('api/v1/system/reboot',{method:'POST'});$('upmsg').textContent=t('reboot.busy');setTimeout(()=>location.reload(),15000)};
 i18n.onChange(render);
 i18n.init('lang');
 loadInfo();setInterval(loadInfo,10000);

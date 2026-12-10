@@ -194,4 +194,16 @@ bool cookie_value(const char* header, const char* name, char* out, size_t len);
 // Token from "Bearer <token>", false otherwise
 bool bearer_token(const char* header, char* out, size_t len);
 
+// ---------------------------------------------------------------------------
+// Redirects relative to the request, so the pages also work behind a proxy path (Home Assistant
+// shows them under /api/lg_aquatic_life/ui/<id>/). They never start with "/" (no other host).
+// "../" for every folder of the URI's path: "/" and "/setup" -> "", "/api/v1/x?a=/b" -> "../../";
+// false (out empty) when it does not fit
+bool to_root(const char* uri, char* out, size_t len);
+// The sign-in with the way back: to_root + "login?" ["eng=1&"] "next=" + the URI without its
+// leading "/", percent-encoded except letters, digits and "/-_.~" ("/" -> "login?next=",
+// "/setup" -> "login?next=setup"). false when it does not fit: out is then cut off after a
+// whole character, still a valid address.
+bool login_location(const char* uri, bool engineering, char* out, size_t len);
+
 }  // namespace lgal::auth

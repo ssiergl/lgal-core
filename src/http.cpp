@@ -56,21 +56,11 @@ bool wants_html(httpd_req_t* req) {
 }
 
 void redirect_login(httpd_req_t* req, bool engineering) {
-    // static: httpd keeps the header pointer until the response is sent (single server task)
-    static char location[3 * CONFIG_HTTPD_MAX_URI_LEN + 32];
-    size_t o = static_cast<size_t>(snprintf(location, sizeof(location), "/login?%snext=", engineering ? "eng=1&" : ""));
-    static constexpr char kHex[] = "0123456789ABCDEF";
-    for (const char* p = req->uri; *p && o + 4 < sizeof(location); ++p) {
-        const unsigned char c = static_cast<unsigned char>(*p);
-        if (std::isalnum(c) || std::strchr("/-_.~", c)) {
-            location[o++] = static_cast<char>(c);
-        } else {
-            location[o++] = '%';
-            location[o++] = kHex[c >> 4];
-            location[o++] = kHex[c & 15];
-        }
-    }
-    location[o] = '\0';
+    // static: httpd keeps the header pointer until the response is sent (single server task).
+    // Relative (auth_core.h), so the sign-in also works behind a proxy path. Large enough for every
+    // URI: a "/" gives "../" and itself, any other character at most "%XX", plus the fixed part.
+    static char location[4 * CONFIG_HTTPD_MAX_URI_LEN + 32];
+    auth::login_location(req->uri, engineering, location, sizeof(location));
     httpd_resp_set_status(req, "302 Found");
     httpd_resp_set_hdr(req, "Location", location);
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
@@ -146,8 +136,12 @@ bool own_origin(httpd_req_t* req) {
 // Before the first setup is completed only the setup itself is open (setup_core.h)
 bool setup_required(httpd_req_t* req) {
     if (wants_html(req)) {
+        // relative, as redirect_login (static: httpd keeps the header pointer until the response is sent)
+        static char location[3 * CONFIG_HTTPD_MAX_URI_LEN + 8];
+        auth::to_root(req->uri, location, sizeof(location) - 5);  // "../" at most for every character
+        std::strcat(location, "setup");
         httpd_resp_set_status(req, "302 Found");
-        httpd_resp_set_hdr(req, "Location", "/setup");
+        httpd_resp_set_hdr(req, "Location", location);
         httpd_resp_set_hdr(req, "Cache-Control", "no-store");
         httpd_resp_send(req, nullptr, 0);
     } else {

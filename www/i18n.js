@@ -16,7 +16,7 @@
 //
 // New language: entry in settings::kLanguages (firmware) + dictionaries here
 // and in the pages. Missing keys fall back to English. The picker is a pill
-// with the flag of the language (/flags.js, loaded by the page before this
+// with the flag of the language (flags.js, loaded by the page before this
 // file, with the picker's styles; without it the picker shows the names only)
 // and opens a list.
 (function () {
@@ -65,7 +65,7 @@
     apply();
     renderPicker();
     listeners.forEach((f) => f(l));
-    if (save) fetch('/api/v1/system/language?lang=' + encodeURIComponent(l), { method: 'POST' }).catch(() => {});
+    if (save) fetch('api/v1/system/language?lang=' + encodeURIComponent(l), { method: 'POST' }).catch(() => {});
   }
 
   let pickerId = null;
@@ -75,7 +75,7 @@
     try { const l = localStorage.getItem('lgal.lang'); if (l) lang = l; } catch (e) {}
     apply();
     try {
-      const r = await fetch('/api/v1/system/language', { cache: 'no-store' });
+      const r = await fetch('api/v1/system/language', { cache: 'no-store' });
       if (r.ok) {
         const j = await r.json();
         languages = j.languages || languages;
