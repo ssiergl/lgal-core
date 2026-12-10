@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Installs ESP-IDF in a Debian container (debian:trixie): the build tools Espressif lists for
+# Debian, ESP-IDF from its Git tag and its tools for the ESP32-S3. The lgal repositories build
+# only in Debian, and the espressif/idf image is based on Ubuntu. Used by the CI of the core
+# (uses: ./lgal_core/.github/actions/esp-idf) and of the devices through their submodule
+# (uses: ./components/lgal_core/.github/actions/esp-idf), after a checkout with git.
+# Then, in a bash step: . "$IDF_PATH/export.sh"
+name: ESP-IDF in Debian
+description: Installs ESP-IDF and its tools for the ESP32-S3 in a Debian container
+inputs:
+  version:
+    description: Git tag of ESP-IDF
+    default: v6.1.1
+runs:
+  using: composite
+  steps:
+    - name: Install the build tools
+      shell: sh
+      run: |
+        apt-get update -qq
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+          ca-certificates git wget flex bison gperf python3 python3-pip python3-venv cmake ninja-build \
+          ccache libffi-dev libssl-dev dfu-util libusb-1.0-0
+    - name: Install ESP-IDF ${{ inputs.version }}
+      shell: sh
+      env:
+        IDF_VERSION: ${{ inputs.version }}
+      run: |
+        git clone -q --depth 1 --branch "$IDF_VERSION" --recursive --shallow-submodules \
+          https://github.com/espressif/esp-idf.git /opt/esp-idf
+        IDF_TOOLS_PATH=/opt/espressif /opt/esp-idf/install.sh esp32s3
+        echo "IDF_PATH=/opt/esp-idf" >> "$GITHUB_ENV"
+        echo "IDF_TOOLS_PATH=/opt/espressif" >> "$GITHUB_ENV"
