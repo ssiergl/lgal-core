@@ -8,6 +8,14 @@ All notable changes to LGAL Core. The format follows
 [Semantic Versioning](https://semver.org/). The current version is in `idf_component.yml`, and
 every version has a tag `v<version>`.
 
+## Unreleased
+
+### Added
+
+- Tests of its own: host tests, a parser fuzzer, cppcheck and the build check of a minimal
+  device (`tests/`), run by the CI in Debian. The devices build their fuzzers on
+  `tests/fuzz/fuzz.h` and install ESP-IDF in their CI with `.github/actions/esp-idf`.
+
 ## 1.1.0 – 2026-12-10
 
 ### Added

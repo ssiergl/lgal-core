@@ -1,0 +1,61 @@
+# SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Host tests, a short fuzz run, cppcheck and the build check of a minimal firmware with the core
+# alone on each push to main and each pull request. GitHub only offers Ubuntu runners; every job
+# runs in Debian, ESP-IDF too (.github/actions/esp-idf).
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  host-tests:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install clang
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            ca-certificates git clang libclang-rt-dev
+      - uses: actions/checkout@v7
+      - name: Host tests (AddressSanitizer, UndefinedBehaviorSanitizer)
+        run: SAN=1 HOST_CXX=clang++ sh tests/host/run.sh
+      - name: Fuzz parsers (short run)
+        run: HOST_CXX=clang++ sh tests/fuzz/run.sh 20000 1
+  cppcheck:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install cppcheck
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            ca-certificates git cppcheck
+      - uses: actions/checkout@v7
+      - name: cppcheck
+        run: sh tests/lint/cppcheck.sh
+  firmware:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install git
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates git
+      - uses: actions/checkout@v7
+        with:
+          path: lgal_core  # ESP-IDF names a component after its folder
+      - uses: actions/checkout@v7
+        with:
+          repository: ssiergl/lgal-brand
+          path: brand  # the flags of the language picker
+      - uses: ./lgal_core/.github/actions/esp-idf
+      - name: Build the minimal firmware (tests/firmware)
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py -C lgal_core/tests/firmware -B build -DLGAL_BRAND_DIR="$GITHUB_WORKSPACE/brand" build
