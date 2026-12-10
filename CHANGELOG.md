@@ -1,0 +1,30 @@
+<!-- SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# Changelog
+
+All notable changes to LGAL Core. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
+[Semantic Versioning](https://semver.org/). The current version is in `idf_component.yml`, and
+every version has a tag `v<version>`.
+
+## Unreleased – 1.1.0
+
+### Added
+
+- `auth::to_root()` and `auth::login_location()`: the way from a request back to the start page
+  and the address of the sign-in page with its way back (`login?next=…`), both relative.
+
+### Changed
+
+- The sign-in, setup and recovery pages name every address relative to the start page, and the
+  redirects of the device are relative to the request. So the pages also work behind a proxy
+  path, e.g. in the Home Assistant sidebar. The sign-in's way back (`next`) is relative to the
+  start page and still leads only to pages under it.
+- Needs ESP-IDF 6.1 or newer, as the README says; `idf_component.yml` still allowed 6.0.
+
+## 1.0.0 – 2026-12-08
+
+- The shared firmware base of the LG Aquatic Life devices: network, web server with sign-in,
+  updates over the network, MQTT, the maintenance, setup and login pages. Split from the
+  LGAL Doser 0.1.2, with its history.
