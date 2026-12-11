@@ -16,6 +16,12 @@ every version has a tag `v<version>`.
   device (`tests/`), run by the CI in Debian. The devices build their fuzzers on
   `tests/fuzz/fuzz.h` and install ESP-IDF in their CI with `.github/actions/esp-idf`.
 
+### Changed
+
+- The LED state of a device at work is `led::State::Active` (was `Dosing`), and the API names it
+  after the new `CONFIG_LGAL_LED_ACTIVE_NAME` (`active` by default; the doser sets `dosing`).
+  Device code that used `State::Dosing` uses `State::Active`.
+
 ## 1.1.0 – 2026-12-10
 
 ### Added

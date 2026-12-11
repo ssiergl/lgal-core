@@ -42,6 +42,7 @@ The device provides:
 |---|---|
 | `CONFIG_LGAL_DEVICE_TYPE` (e.g. `doser`): host name `lgal-<type>-xxxx`, MQTT namespace | `sdkconfig.defaults` |
 | `CONFIG_LGAL_PRODUCT_NAME`: mDNS service name until the device has a name | `sdkconfig.defaults` |
+| `CONFIG_LGAL_LED_ACTIVE_NAME` (e.g. `dosing`): API name of the LED state while the device is at work, `active` by default | `sdkconfig.defaults` |
 | `CONFIG_LGAL_OTA_SOURCE`, `CONFIG_LGAL_OTA_SOURCE_BETA`: release manifests | `sdkconfig.defaults` |
 | `LGAL_BOARD_ID`, `LGAL_BOARD_MODEL`: compile definitions of the board | project `CMakeLists.txt` |
 | The [brand repository](https://github.com/ssiergl/lgal-brand) as submodule `brand/` (or `LGAL_BRAND_DIR`) | device repository |

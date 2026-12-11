@@ -20,7 +20,7 @@ enum class State : uint8_t {
     Critical,         // prio 1: red, fast blinking
     Ota,              // prio 2: white, fast blinking
     Service,          // prio 3: magenta pulsing (calibration, manual run)
-    Dosing,           // prio 4: blue pulsing (the device at work)
+    Active,           // prio 4: blue pulsing (the device at work, e.g. dosing)
     SetupAp,          // prio 5: white, slow pulsing
     Warning,          // prio 6: yellow, slow blinking
     IdleLan,          // prio 7: green

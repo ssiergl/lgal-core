@@ -11,6 +11,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "sdkconfig.h"
 
 namespace lgal::led {
 
@@ -69,7 +70,7 @@ Rgb render(State s, int64_t t_ms) {
         case State::Critical: return blink(t_ms, 250) ? kRed : kOff;
         case State::Ota: return blink(t_ms, 500) ? kWhite : kOff;
         case State::Service: return scale(kMagenta, 0.1f + 0.9f * pulse(t_ms, 1500));
-        case State::Dosing: return scale(kBlue, 0.1f + 0.9f * pulse(t_ms, 1200));
+        case State::Active: return scale(kBlue, 0.1f + 0.9f * pulse(t_ms, 1200));
         case State::SetupAp: return scale(kWhite, 0.1f + 0.9f * pulse(t_ms, 3000));
         case State::Warning: return blink(t_ms, 2000) ? kYellow : kOff;
         case State::IdleLan:
@@ -164,8 +165,10 @@ void set_idle_brightness(uint8_t percent) { s_idle_brightness = percent > 100 ? 
 uint8_t idle_brightness() { return s_idle_brightness; }
 
 const char* shown_state() {
-    static constexpr const char* kNames[] = {"button_reset", "button_ap", "boot",     "critical", "ota",     "service",
-                                             "dosing",       "setup_ap",  "warning",  "idle_lan", "idle_wlan"};
+    // Active is named by the device (CONFIG_LGAL_LED_ACTIVE_NAME, e.g. "dosing")
+    static constexpr const char* kNames[] = {"button_reset", "button_ap", "boot",     "critical", "ota",
+                                             "service",      CONFIG_LGAL_LED_ACTIVE_NAME,
+                                             "setup_ap",     "warning",   "idle_lan", "idle_wlan"};
     static_assert(sizeof(kNames) / sizeof(kNames[0]) == static_cast<size_t>(State::Count));
     const uint32_t flags = s_flags.load();
     for (uint8_t i = 0; i < static_cast<uint8_t>(State::Count); ++i)
