@@ -21,6 +21,8 @@ every version has a tag `v<version>`.
 - The LED state of a device at work is `led::State::Active` (was `Dosing`), and the API names it
   after the new `CONFIG_LGAL_LED_ACTIVE_NAME` (`active` by default; the doser sets `dosing`).
   Device code that used `State::Dosing` uses `State::Active`.
+- The recovery page says that everything else on the device is kept, instead of naming the
+  schedules and calibration of the doser.
 
 ## 1.1.0 – 2026-12-10
 
