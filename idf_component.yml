@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Version of the core (CHANGELOG.md, tag v<version>); the SBOM of a device lists it
-version: "1.1.0"
+version: "2.0.0"
 dependencies:
   idf: ">=6.1"
   espressif/w5500: "^2.0.1"
