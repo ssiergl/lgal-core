@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
-// RGB status LED with a fixed priority hierarchy (functional spec chapter 10).
+// RGB status LED with a fixed priority hierarchy.
 // Each state is a flag; the active flag with the highest priority
 // (smallest enum value) is always shown.
 

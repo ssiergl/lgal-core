@@ -7,7 +7,7 @@
 // * Admin password: PBKDF2-HMAC-SHA256 with random salt, stored as record.
 // * Browser sessions: random tokens (cookie), kept only as SHA-256, idle and
 //   absolute timeout; a session can additionally unlock the engineering area
-//   (spec 11.1, auto-lock after 15 min without engineering requests).
+//   (auto-lock after 15 min without engineering requests).
 //   "Stay signed in" sessions are stored (SessionStore) and last 90 days
 //   after their last use, across restarts and updates.
 // * API keys (app, Home Assistant): "lgal_" + 32 characters, only the

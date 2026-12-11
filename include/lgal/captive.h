@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
-// Captive portal of the setup AP (spec 2): a DNS server answers every name
+// Captive portal of the setup AP: a DNS server answers every name
 // with the device address, and unknown pages requested by setup AP clients
 // are redirected to the device. Phones and laptops then open the setup page
 // on their own after joining the setup Wi-Fi. Clients on LAN/Wi-Fi are not

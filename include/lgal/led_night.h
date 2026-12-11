@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
-// Night mode of the status LED (functional spec chapter 10): dims or switches
+// Night mode of the status LED: dims or switches
 // off the idle indication (prio 7) in a local time window. Alarms, warnings
 // and running processes stay fully visible. Pure logic, host-tested.
 

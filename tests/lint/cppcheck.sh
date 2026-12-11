@@ -4,7 +4,7 @@
 
 # Static analysis of the core sources with cppcheck (warnings, performance, portability).
 # ESP-IDF itself is not given to it; the board macros are those of the build check in
-# tests/build. Findings checked and found false are listed with their reason in
+# tests/firmware. Findings checked and found false are listed with their reason in
 # cppcheck-suppressions.txt.
 #   tests/lint/cppcheck.sh
 set -eu

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
-// WebSocket channel for real-time updates (spec 1): GET /api/v1/ws
+// WebSocket channel for real-time updates: GET /api/v1/ws
 //
 // Handshake: logged in like every API request (session cookie or API key
 // header). Browsers must come from the device's own pages (Origin check,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
-// Login, sessions, API keys and engineering unlock (spec 3 + 11.1).
+// Login, sessions, API keys and engineering unlock.
 // Logic in auth_core.h; this part stores the password, the keys and the
 // remembered sessions (hashes only) in NVS ("auth") and provides the HTTP
 // endpoints. All responses are JSON.
@@ -62,7 +62,7 @@ bool password_set();
 // 429 too_many_attempts); the handler must then return ESP_OK.
 bool confirm_password(httpd_req_t* req, const char* password);
 
-// Engineering backup (spec 11.1): the stored password record and API key
+// Engineering backup: the stored password record and API key
 // hashes as hex members "password" ("" = not set) and "keys" into the open
 // JSON object. No plain passwords or keys exist on the device.
 void write_secrets(Json& j);

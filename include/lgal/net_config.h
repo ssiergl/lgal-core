@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
-// Network settings and LAN/WLAN selection (spec 2). No ESP dependencies
+// Network settings and LAN/WLAN selection. No ESP dependencies
 // (host tests: tests/host/test_net_config.cpp).
 //
 // JSON form (GET/PUT /api/v1/net/settings, see netapi.h):

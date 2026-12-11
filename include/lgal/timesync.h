@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
-// Time management (spec chapter 4): NTP > hardware RTC > manual input.
+// Time management: NTP > hardware RTC > manual input.
 //
 // * At startup the system time is set from the RTC (if valid).
 // * Every NTP synchronization adjusts the RTC.

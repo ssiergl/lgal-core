@@ -3,7 +3,7 @@
 
 #pragma once
 // Network: Ethernet (W5500, main connection), Wi-Fi client (fallback or
-// fixed), setup SoftAP, mDNS (spec 2).
+// fixed), setup SoftAP, mDNS.
 //
 // Settings (lgal/net_config.h) are stored in NVS ("net"). Which interface
 // runs is decided by netcfg::Policy: in "auto" the Wi-Fi client starts after

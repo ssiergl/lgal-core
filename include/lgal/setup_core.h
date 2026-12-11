@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
-// What a signed-in browser may reach before the first setup is completed
-// (spec 2). Until then the device only lets the setup itself through: the
+// What a signed-in browser may reach before the first setup is completed.
+// Until then the device only lets the setup itself through: the
 // wizard and what its steps need (sign-in, network, time, language, system
 // information), the maintenance page and firmware updates.
 // Everything else - the device's own API, backup, MQTT, engineering,

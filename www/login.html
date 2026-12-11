@@ -282,7 +282,7 @@ const P=new URLSearchParams(location.search);
 // The device's start page: the folder of this page. All paths are relative to it, so the pages
 // also work behind a proxy path (Home Assistant shows them under /api/lg_aquatic_life/ui/<id>/).
 const BASE=new URL('./',location.href);
-// next: a page of this device, relative to the start page ("", "setup", "#/pump/3"; a leading "/"
+// next: a page of this device, relative to the start page ("", "setup", "#/settings"; a leading "/"
 // counts as the start page). Only pages under the start page (no open redirect).
 const next=(n=>{try{const u=new URL(n.replace(/^\/+/,''),BASE);if(u.origin===location.origin&&u.pathname.startsWith(BASE.pathname)&&!u.pathname.startsWith(BASE.pathname+'login'))return u.href}catch(e){}return BASE.href})(P.get('next')||'');
 // The server never sees the #/route of a web UI page; the browser keeps it

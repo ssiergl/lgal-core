@@ -33,7 +33,7 @@ bool same_origin(httpd_req_t* req);
 // first setup is completed, addresses outside the setup (setup_core.h) get 409
 // "setup_required" (pages: a redirect to /setup).
 bool authorize(httpd_req_t* req);
-// Same for the engineering area (spec 11.1): 403 "engineering_locked" if the
+// Same for the engineering area: 403 "engineering_locked" if the
 // session has not unlocked it.
 bool authorize_engineering(httpd_req_t* req);
 // Client IPv4 address (network byte order), 0 if unknown
