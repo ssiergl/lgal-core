@@ -8,6 +8,14 @@ All notable changes to LGAL Core. The format follows
 [Semantic Versioning](https://semver.org/). The current version is in `idf_component.yml`, and
 every version has a tag `v<version>`.
 
+## Unreleased
+
+### Changed
+
+- MQTT library espressif/mqtt 1.2.0 (was 1.1.0): fixes an out-of-bounds read when parsing the
+  broker's CONNACK, a double free of its response info, and a client that stayed locked in
+  reconnecting when it was stopped.
+
 ## 2.0.0 – 2026-12-11
 
 ### Added
