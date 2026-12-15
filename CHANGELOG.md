@@ -8,7 +8,7 @@ All notable changes to LGAL Core. The format follows
 [Semantic Versioning](https://semver.org/). The current version is in `idf_component.yml`, and
 every version has a tag `v<version>`.
 
-## Unreleased
+## 2.0.1 – 2026-12-15
 
 ### Changed
 
