@@ -57,7 +57,7 @@ Core braucht, seine `main.cpp` startet jedes Modul und setzt jeden Hook.
 
 | Was | Aufruf |
 |---|---|
-| Host-Tests der Teile ohne ESP-IDF-Aufrufe: JSON, Anmeldung, Netzwerk- und MQTT-Einstellungen, DNS-Antworten, Namen, WebSocket, OTA-Manifest | `tests/host/run.sh` (`SAN=1`: mit AddressSanitizer und UndefinedBehaviorSanitizer) |
+| Host-Tests der Teile ohne ESP-IDF-Aufrufe: JSON, Anmeldung, Netzwerk- und MQTT-Einstellungen, DNS-Antworten, Namen, WebSocket, OTA-Manifest, Zufallsquelle | `tests/host/run.sh` (`SAN=1`: mit AddressSanitizer und UndefinedBehaviorSanitizer) |
 | Fuzzer der Parser, die Eingaben von außerhalb des Geräts sehen | `tests/fuzz/run.sh [Runden] [Seed]` |
 | Statische Analyse | `tests/lint/cppcheck.sh` |
 | Build-Prüfung des minimalen Geräts (der Ordner des Core muss `lgal_core` heißen) | `idf.py -C tests/firmware -DLGAL_BRAND_DIR=<Checkout von lgal-brand> build` |
