@@ -9,7 +9,10 @@
 // Generation"). In LAN operation the radio is off, yet session tokens, API
 // keys, password salts and TLS keys need real entropy. So the SAR ADC source
 // is switched on at start and only switched off while Wi-Fi uses the radio
-// (the two must not run together). The firmware uses no ADC otherwise.
+// (the two must not run together) and while a device reads the ADC: the
+// source reconfigures the SAR ADC, so a reading taken while it runs is wrong
+// (seen as about 18 % too low). An ADC user holds an AdcLease around its
+// readings; meanwhile the RNG keeps its 8 MHz clock source.
 
 namespace lgal::entropy {
 
@@ -18,5 +21,16 @@ void init();
 // Before esp_wifi_init()/esp_wifi_start(): radio(true); after esp_wifi_stop()
 // (or when the radio stays off after init): radio(false)
 void radio(bool on);
+
+// Noise source off for as long as the lease lives, so the ADC can be read.
+// Keep it short (a burst of samples, a few milliseconds); leases may nest and
+// may be taken from any task.
+class AdcLease {
+public:
+    AdcLease();
+    ~AdcLease();
+    AdcLease(const AdcLease&) = delete;
+    AdcLease& operator=(const AdcLease&) = delete;
+};
 
 }  // namespace lgal::entropy

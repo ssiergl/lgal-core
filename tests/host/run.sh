@@ -37,3 +37,4 @@ suite dns dns_reply.cpp
 suite device_name device_name.cpp
 suite ws ws_core.cpp json.cpp json_reader.cpp
 suite ota_manifest ota_manifest.cpp ota_image.cpp json_reader.cpp
+suite entropy

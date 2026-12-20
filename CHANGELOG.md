@@ -8,6 +8,15 @@ All notable changes to LGAL Core. The format follows
 [Semantic Versioning](https://semver.org/). The current version is in `idf_component.yml`, and
 every version has a tag `v<version>`.
 
+## Unreleased
+
+### Added
+
+- `lgal::entropy::AdcLease`: switches the SAR ADC noise source off while a device reads the ADC.
+  The source runs whenever the radio is off (LAN operation) and reconfigures the SAR ADC, so a
+  reading taken meanwhile was wrong, about 18 % too low. Leases may nest and come from any task;
+  `radio()` and `init()` are now locked against them.
+
 ## 2.0.1 – 2026-12-15
 
 ### Changed
