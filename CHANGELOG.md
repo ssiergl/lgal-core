@@ -30,6 +30,10 @@ every version has a tag `v<version>`.
   the API, reloaded endlessly between the sign-in page and that address. It now gets the 403
   `engineering_locked` that API clients get, and the text of that error no longer names a page
   that is gone.
+- Setup wizard: Vancouver, Edmonton and Winnipeg have stayed on summer time for good since 2026,
+  but the wizard still gave them the rules of Los Angeles, Denver and Chicago, so the clock ran one
+  hour late from November to March. They have their own rules now. A device set up there before
+  keeps the old rule until its time zone is chosen again.
 
 ## 2.1.0 – 2026-12-20
 
