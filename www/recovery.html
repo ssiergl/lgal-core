@@ -68,6 +68,7 @@ pre.log{margin:12px 0 0;max-height:360px;overflow:auto;padding:10px;border-radiu
 <a class="btn sec" href="api/v1/system/coredump" id="cdlink" data-i18n="btn.coredump" hidden></a>
 <button class="sec" id="reboot" data-i18n="btn.reboot"></button>
 </div>
+<div class="msg" id="dmsg"></div>
 <pre class="log" id="log" hidden></pre>
 </section>
 
@@ -512,9 +513,20 @@ function render(){
   $('links').innerHTML=(j.links||[]).map(l=>{const k='link.'+l.id,x=t(k);return `<li><a href="${esc(l.path.replace(/^\/+/,'')||'./')}">${esc(x===k?l.name:x)}</a></li>`}).join('');
   $('links-card').hidden=!(j.links||[]).length;
 }
+// Session over (page left open): to the sign-in and back here
+const toLogin=()=>{location.href='login?next=recovery'};
+// Request -> response; throws the translated error
+async function call(method,path){
+  let r;
+  try{r=await fetch(path,{method,cache:'no-store'})}catch(e){throw new Error(t('up.conn'))}
+  if(r.ok)return r;
+  if(r.status===401)toLogin();
+  let j={};try{j=await r.json()}catch(e){}
+  throw new Error(i18n.error(j,r.status));
+}
 async function loadInfo(){
-  try{const r=await fetch('api/v1/system/info',{cache:'no-store'});info=await r.json()}
-  catch(e){info={err:String(e)}}
+  try{info=await (await call('GET','api/v1/system/info')).json()}
+  catch(e){info={err:e.message}}
   render();
 }
 $('up').onclick=()=>{
@@ -527,14 +539,23 @@ $('up').onclick=()=>{
   xhr.upload.onprogress=e=>{if(e.lengthComputable)$('prog').value=e.loaded/e.total*100};
   xhr.onload=()=>{
     let j={};try{j=JSON.parse(xhr.responseText)}catch(e){}
+    if(xhr.status===401)return toLogin();
     if(xhr.status===200){msg.className='msg ok';msg.textContent=t('up.ok');setTimeout(()=>location.reload(),20000)}
     else{msg.className='msg err';msg.textContent=t('up.fail',{status:xhr.status,msg:i18n.error(j,xhr.status)});$('up').disabled=false}
   };
   xhr.onerror=()=>{msg.className='msg err';msg.textContent=t('up.conn');$('up').disabled=false};
   xhr.send(file);
 };
-$('logbtn').onclick=async()=>{const r=await fetch('api/v1/system/log',{cache:'no-store'});const p=$('log');p.textContent=await r.text();p.hidden=false;p.scrollTop=p.scrollHeight};
-$('reboot').onclick=async()=>{if(!confirm(t('reboot.confirm')))return;await fetch('api/v1/system/reboot',{method:'POST'});$('upmsg').textContent=t('reboot.busy');setTimeout(()=>location.reload(),15000)};
+function diag(txt,err){const m=$('dmsg');m.className=err?'msg err':'msg';m.textContent=txt}
+$('logbtn').onclick=async()=>{
+  try{const p=$('log');p.textContent=await (await call('GET','api/v1/system/log')).text();p.hidden=false;p.scrollTop=p.scrollHeight;diag('')}
+  catch(e){diag(e.message,true)}
+};
+$('reboot').onclick=async()=>{
+  if(!confirm(t('reboot.confirm')))return;
+  try{await call('POST','api/v1/system/reboot');diag(t('reboot.busy'));setTimeout(()=>location.reload(),15000)}
+  catch(e){diag(e.message,true)}
+};
 i18n.onChange(render);
 i18n.init('lang');
 loadInfo();setInterval(loadInfo,10000);
