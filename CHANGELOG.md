@@ -37,6 +37,8 @@ every version has a tag `v<version>`.
 - Maintenance page: left open until the session had ended, it kept showing old values and its
   buttons did nothing. It now leads to the sign-in and back to itself, like the web UI. A log
   that could not be loaded or a restart that was refused is shown as an error next to the buttons.
+- MQTT: when the client could not be started (out of memory), the status stayed at "connecting"
+  without an error. It now reports one, as when the client cannot be created.
 
 ## 2.1.0 – 2026-12-20
 

@@ -286,6 +286,7 @@ void start() {
     if (esp_mqtt_client_start(h) != ESP_OK) {
         ESP_LOGE(TAG, "Client start failed");
         esp_mqtt_client_destroy(h);
+        set_state(State::Connecting, "tcp");
         return;
     }
     Guard g(s_mx);
