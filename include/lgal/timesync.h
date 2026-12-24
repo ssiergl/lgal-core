@@ -44,7 +44,12 @@ struct Status {
 void init(const RtcHooks& rtc, const char* default_tz, const char* default_ntp, bool (*tz_valid)(const char*));
 Status status();
 const char* source_str(Source s);
-// Tertiary source (WebUI/browser): sets system and RTC
+
+// A time outside these limits is no time: before, the clock was never set; after, the two-digit
+// year of the usual clock modules (DS3231) ends.
+inline constexpr int64_t kMinValid = 1735689600;  // 2025-01-01T00:00:00Z
+inline constexpr int64_t kMaxValid = 4102444799;  // 2099-12-31T23:59:59Z
+// Tertiary source (WebUI/browser): sets system and RTC; false outside the limits
 bool set_manual(int64_t utc);
 
 inline constexpr int kMaxTz = 63;

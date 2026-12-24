@@ -350,7 +350,8 @@ esp_err_t put_time(httpd_req_t* req) {
     if (vtz.valid() && (!vtz.get(tz, sizeof(tz)) || !timesync::timezone_valid(tz))) return param_error(req, "timezone");
     if (vntp.valid() && (!vntp.get(ntp, sizeof(ntp)) || !timesync::ntp_server_valid(ntp)))
         return param_error(req, "ntp_server");
-    if (vutc.valid() && (!vutc.get(&utc) || utc < 1735689600)) return param_error(req, "utc");
+    if (vutc.valid() && (!vutc.get(&utc) || utc < timesync::kMinValid || utc > timesync::kMaxValid))
+        return param_error(req, "utc");
     if (vlocal.valid() && (vutc.valid() || !vlocal.get(local_s, sizeof(local_s)) || !parse_local(local_s, &local)))
         return param_error(req, "local");
     esp_err_t err = ESP_OK;

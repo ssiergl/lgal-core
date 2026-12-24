@@ -21,7 +21,6 @@ namespace lgal::timesync {
 
 namespace {
 constexpr const char* TAG = "time";
-constexpr int64_t kMinValid = 1735689600;  // 2025-01-01: everything before is "no time"
 constexpr int64_t kRtcResyncUs = 3600LL * 1000000;
 
 constexpr const char* kNs = "lgal";
@@ -184,7 +183,7 @@ Status status() {
 }
 
 bool set_manual(int64_t utc) {
-    if (utc < kMinValid) return false;
+    if (utc < kMinValid || utc > kMaxValid) return false;
     set_system(utc);
     s_source = Source::Manual;
     if (s_rtc.write) s_rtc_ok = s_rtc.write(utc, false);

@@ -39,6 +39,8 @@ every version has a tag `v<version>`.
   that could not be loaded or a restart that was refused is shown as an error next to the buttons.
 - MQTT: when the client could not be started (out of memory), the status stayed at "connecting"
   without an error. It now reports one, as when the client cannot be created.
+- `PUT /api/v1/system/time` took any `utc` after 2024, also one no clock can show. It now ends at
+  the last second of 2099, like `local`.
 
 ## 2.1.0 – 2026-12-20
 
