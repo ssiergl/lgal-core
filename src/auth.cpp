@@ -538,6 +538,19 @@ bool from_hex(const JsonValue& v, void* data, size_t n) {
     }
     return true;
 }
+
+// Password record (empty = not set) and API key hashes of a backup; false: not of this firmware's format
+bool read_secrets(const JsonValue& v, PasswordRecord* pw, KeyStore* keys) {
+    *pw = PasswordRecord{};
+    char empty[2];
+    const bool no_pw = v["password"].get(empty, sizeof(empty)) && !empty[0];
+    if (!no_pw && (!from_hex(v["password"], pw, sizeof(*pw)) || !is_set(*pw) || pw->iterations < 1000 ||
+                   pw->iterations > 1000000))
+        return false;
+    if (!from_hex(v["keys"], keys, sizeof(*keys)) || keys->version != 1) return false;
+    for (auto& k : keys->keys) k.name[sizeof(k.name) - 1] = 0;
+    return true;
+}
 }  // namespace
 
 void write_secrets(Json& j) {
@@ -551,20 +564,20 @@ void write_secrets(Json& j) {
     j.kv("keys", hex);
 }
 
+bool secrets_valid(const JsonValue& v) {
+    PasswordRecord pw;
+    KeyStore keys;
+    return read_secrets(v, &pw, &keys);
+}
+
 const char* restore_secrets(const JsonValue& v) {
     if (!s_mx) return "storage_error";
-    PasswordRecord pw{};
-    char empty[2];
-    const bool no_pw = v["password"].get(empty, sizeof(empty)) && !empty[0];
-    if (!no_pw && (!from_hex(v["password"], &pw, sizeof(pw)) || !is_set(pw) || pw.iterations < 1000 ||
-                   pw.iterations > 1000000))
-        return "invalid_param";
+    PasswordRecord pw;
     KeyStore keys;
-    if (!from_hex(v["keys"], &keys, sizeof(keys)) || keys.version != 1) return "invalid_param";
-    for (auto& k : keys.keys) k.name[sizeof(k.name) - 1] = 0;
+    if (!read_secrets(v, &pw, &keys)) return "invalid_param";
     Guard g;
-    if (save("pw", no_pw ? PasswordRecord{} : pw) != ESP_OK || save("keys", keys) != ESP_OK) return "storage_error";
-    s_pw = no_pw ? PasswordRecord{} : pw;
+    if (save("pw", pw) != ESP_OK || save("keys", keys) != ESP_OK) return "storage_error";
+    s_pw = pw;
     s_keys = keys;
     s_sessions.clear();
     sync_store();

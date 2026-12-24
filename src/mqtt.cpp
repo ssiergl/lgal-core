@@ -489,17 +489,19 @@ std::string ca_pem() {
     return s_ca ? std::string(s_ca) : std::string();
 }
 
+bool ca_valid(const char* pem, size_t len) {
+    if (!mqttcfg::looks_like_pem(pem, static_cast<unsigned>(len))) return false;
+    const std::string text(pem, len);  // the parser needs the terminating zero
+    return parse_ca(text.c_str(), len + 1, nullptr);
+}
+
 const char* set_ca(const char* pem, size_t len) {
     if (!s_mx) return "storage_failed";
-    if (!mqttcfg::looks_like_pem(pem, static_cast<unsigned>(len))) return "invalid_certificate";
+    if (!ca_valid(pem, len)) return "invalid_certificate";
     char* buf = static_cast<char*>(std::malloc(len + 1));
     if (!buf) return "storage_failed";
     std::memcpy(buf, pem, len);
     buf[len] = '\0';
-    if (!parse_ca(buf, len + 1, nullptr)) {
-        std::free(buf);
-        return "invalid_certificate";
-    }
     Guard op(s_op);
     if (save_ca(buf, len + 1) != ESP_OK) {
         std::free(buf);

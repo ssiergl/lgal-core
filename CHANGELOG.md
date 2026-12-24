@@ -18,6 +18,9 @@ every version has a tag `v<version>`.
   `invalid_param` and what is allowed. With `query_str()`, `query_int()` and `query_decimal()` a
   handler cannot tell the two apart; they stay for required parameters. `query_has()` tells whether
   a parameter is there at all. The parsing (`query.h`) is host tested and fuzzed.
+- `mqtt::ca_valid()` and `auth::secrets_valid()`: whether a certificate or the secrets of a backup
+  would be accepted, without changing anything, so that a device can check a whole backup before it
+  restores the first part.
 
 ### Changed
 

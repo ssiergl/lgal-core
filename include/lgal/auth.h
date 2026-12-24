@@ -69,6 +69,8 @@ void write_secrets(Json& j);
 // Checks both members (format of this firmware), stores them and signs out
 // every session. nullptr = done, otherwise "invalid_param" / "storage_error".
 const char* restore_secrets(const JsonValue& v);
+// Whether restore_secrets() would accept both members; changes nothing
+bool secrets_valid(const JsonValue& v);
 
 // Identity of an authenticated request, kept by long-lived connections
 // (WebSocket) and checked again later: logout, a password change or a

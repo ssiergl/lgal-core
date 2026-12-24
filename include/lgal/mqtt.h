@@ -69,6 +69,8 @@ CaInfo ca_info();
 bool ca_present();
 // nullptr or "invalid_certificate", "storage_failed"
 const char* set_ca(const char* pem, size_t len);
+// Whether set_ca() would accept it; changes nothing (a backup is checked before it is restored)
+bool ca_valid(const char* pem, size_t len);
 // nullptr or "ca_in_use" (enabled with tls "custom"), "storage_failed"
 const char* clear_ca();
 // PEM text ("" without certificate), for the backup
