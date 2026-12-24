@@ -426,9 +426,7 @@ void set_eth_running(bool on) {
     });
 }
 
-// Brings drivers and connections in line with settings, policy, setup AP,
-// scan and connection test. Idempotent; called by the net task and after
-// every change.
+// Takes over the stored settings (s_cfg) as the active ones; reconcile() then acts on them.
 void apply_settings() {
     s_apply_pending = false;
     const bool lan_changed = !same_ip(s_cfg.lan, s_active.lan);
@@ -445,6 +443,9 @@ void apply_settings() {
     ESP_LOGI(TAG, "Settings applied: mode %s", netcfg::mode_name(s_active.mode));
 }
 
+// Brings drivers and connections in line with settings, policy, setup AP,
+// scan and connection test. Idempotent; called by the net task and after
+// every change.
 void reconcile() {
     const int64_t now = now_ms();
     if (s_apply_pending && now >= s_apply_at_ms) apply_settings();

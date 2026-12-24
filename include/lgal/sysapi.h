@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
-// System endpoints (all require login):
+// System endpoints; they require login except where noted:
 //   GET    /                        home page (set_home_page, e.g. the web UI), otherwise
 //                                   the maintenance page; factory state -> /setup
 //   GET    /recovery                maintenance/emergency page (in the firmware image)
@@ -12,16 +12,21 @@
 //   POST   /api/v1/system/reboot    reboot (after set_restart_hook)
 //   GET    /api/v1/system/coredump  last core dump (ELF), 404 if none
 //   DELETE /api/v1/system/coredump  delete core dump
-//   GET    /api/v1/system/language  current and available languages
-//   POST   /api/v1/system/language  ?lang=en|de  language of the web UI
+//   GET    /api/v1/system/language  current and available languages (without login: the
+//                                   login page needs them)
+//   POST   /api/v1/system/language  ?lang=<code>  language of the web UI, one of the available ones
 //   GET    /api/v1/system/time      time, source, time zone, NTP server
 //   PUT    /api/v1/system/time      {"timezone"?, "ntp_server"?, "utc"? | "local"?} POSIX TZ
 //                                   string, NTP host ("" = off), manual time (tertiary
 //                                   source) as UTC seconds or as device wall time
 //                                   "YYYY-MM-DDTHH:MM[:SS]"
+//   GET    /api/v1/system/led       state shown by the RGB light, night mode
+//   PUT    /api/v1/system/led       {"night":{"enabled"?, "start"?, "end"?, "brightness"?}}
+//   GET    /api/v1/system/device    device name, host name
+//   PUT    /api/v1/system/device    {"name"?, "own_hostname"?} "" = no name / from the name
 //   GET    /i18n.js                 shared translation base of the pages, followed by
-//                                   the device's texts (add_i18n)
-//   GET    /flags.js                flag icons of the languages (pages and web UI)
+//                                   the device's texts (add_i18n); without login
+//   GET    /flags.js                flag icons of the languages (pages and web UI); without login
 
 #include "esp_err.h"
 #include "esp_http_server.h"
