@@ -34,7 +34,7 @@ bool same_origin(httpd_req_t* req);
 // "setup_required" (pages: a redirect to /setup).
 bool authorize(httpd_req_t* req);
 // Same for the engineering area: 403 "engineering_locked" if the
-// session has not unlocked it.
+// session has not unlocked it, for pages too (signing in does not unlock it).
 bool authorize_engineering(httpd_req_t* req);
 // Client IPv4 address (network byte order), 0 if unknown
 uint32_t client_ipv4(httpd_req_t* req);

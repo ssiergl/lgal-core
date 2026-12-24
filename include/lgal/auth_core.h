@@ -200,10 +200,10 @@ bool bearer_token(const char* header, char* out, size_t len);
 // "../" for every folder of the URI's path: "/" and "/setup" -> "", "/api/v1/x?a=/b" -> "../../";
 // false (out empty) when it does not fit
 bool to_root(const char* uri, char* out, size_t len);
-// The sign-in with the way back: to_root + "login?" ["eng=1&"] "next=" + the URI without its
-// leading "/", percent-encoded except letters, digits and "/-_.~" ("/" -> "login?next=",
+// The sign-in with the way back: to_root + "login?next=" + the URI without its leading "/",
+// percent-encoded except letters, digits and "/-_.~" ("/" -> "login?next=",
 // "/setup" -> "login?next=setup"). false when it does not fit: out is then cut off after a
 // whole character, still a valid address.
-bool login_location(const char* uri, bool engineering, char* out, size_t len);
+bool login_location(const char* uri, char* out, size_t len);
 
 }  // namespace lgal::auth

@@ -145,7 +145,7 @@
       'lang.label': 'Language',
       'err.http': 'Error (HTTP {status})',
       'err.unauthorized': 'Login required',
-      'err.engineering_locked': 'Engineering area locked – unlock it on /login?eng=1',
+      'err.engineering_locked': 'Engineering area is locked',
       'err.too_many_attempts': 'Too many failed attempts – please wait',
       'err.body_missing': 'Request without data',
       'err.body_too_large': 'Request too large',

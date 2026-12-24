@@ -367,14 +367,13 @@ bool to_root(const char* uri, char* out, size_t len) {
     return true;
 }
 
-bool login_location(const char* uri, bool engineering, char* out, size_t len) {
+bool login_location(const char* uri, char* out, size_t len) {
     if (!to_root(uri, out, len)) return false;
     size_t o = std::strlen(out);
-    const char* fixed = engineering ? "login?eng=1&next=" : "login?next=";
-    const size_t f = std::strlen(fixed);
-    if (o + f + 1 > len) return false;
-    std::memcpy(out + o, fixed, f + 1);
-    o += f;
+    static constexpr char kPage[] = "login?next=";
+    if (o + sizeof(kPage) > len) return false;
+    std::memcpy(out + o, kPage, sizeof(kPage));
+    o += sizeof(kPage) - 1;
     static constexpr char kHex[] = "0123456789ABCDEF";
     for (const char* p = uri + (*uri == '/'); *p; ++p) {
         const unsigned char c = static_cast<unsigned char>(*p);

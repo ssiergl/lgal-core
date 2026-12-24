@@ -8,6 +8,20 @@ All notable changes to LGAL Core. The format follows
 [Semantic Versioning](https://semver.org/). The current version is in `idf_component.yml`, and
 every version has a tag `v<version>`.
 
+## Unreleased
+
+### Changed
+
+- `auth::login_location()` has no `engineering` parameter any more: the sign-in page does not
+  unlock the engineering area. Device code that calls it drops the argument.
+
+### Fixed
+
+- An address of the engineering area opened by hand in a signed-in browser, e.g. a GET address of
+  the API, reloaded endlessly between the sign-in page and that address. It now gets the 403
+  `engineering_locked` that API clients get, and the text of that error no longer names a page
+  that is gone.
+
 ## 2.1.0 – 2026-12-20
 
 ### Added

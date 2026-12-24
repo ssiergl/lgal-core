@@ -55,12 +55,12 @@ bool wants_html(httpd_req_t* req) {
     return (err == ESP_OK || err == ESP_ERR_HTTPD_RESULT_TRUNC) && std::strstr(accept, "text/html") != nullptr;
 }
 
-void redirect_login(httpd_req_t* req, bool engineering) {
+void redirect_login(httpd_req_t* req) {
     // static: httpd keeps the header pointer until the response is sent (single server task).
     // Relative (auth_core.h), so the sign-in also works behind a proxy path. Large enough for every
     // URI: a "/" gives "../" and itself, any other character at most "%XX", plus the fixed part.
     static char location[4 * CONFIG_HTTPD_MAX_URI_LEN + 32];
-    auth::login_location(req->uri, engineering, location, sizeof(location));
+    auth::login_location(req->uri, location, sizeof(location));
     httpd_resp_set_status(req, "302 Found");
     httpd_resp_set_hdr(req, "Location", location);
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
@@ -70,10 +70,12 @@ void redirect_login(httpd_req_t* req, bool engineering) {
 bool deny(httpd_req_t* req, auth::Result r) {
     if (r == auth::Result::Throttled) {
         send_error(req, "429 Too Many Requests", "too_many_attempts", "Too many failed attempts");
-    } else if (wants_html(req)) {
-        redirect_login(req, r == auth::Result::EngineeringLocked);
     } else if (r == auth::Result::EngineeringLocked) {
+        // also in a browser: the session is signed in already, so the sign-in page would send it
+        // straight back here
         send_error(req, "403 Forbidden", "engineering_locked", "Engineering area is locked");
+    } else if (wants_html(req)) {
+        redirect_login(req);
     } else {
         send_error(req, "401 Unauthorized", "unauthorized", "Login required");
     }
