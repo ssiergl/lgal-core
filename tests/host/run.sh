@@ -33,6 +33,7 @@ suite json json.cpp json_reader.cpp
 suite auth sha256.cpp auth_core.cpp
 suite net_config net_config.cpp json.cpp json_reader.cpp
 suite mqtt_config mqtt_config.cpp net_config.cpp json.cpp json_reader.cpp
+suite query query.cpp
 suite dns dns_reply.cpp
 suite device_name device_name.cpp
 suite ws ws_core.cpp json.cpp json_reader.cpp

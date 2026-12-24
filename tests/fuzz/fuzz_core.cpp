@@ -3,9 +3,9 @@
 
 // Mutation fuzzer for the parsers of the core that see input from outside the device: the
 // JSON reader, network and MQTT settings, Cookie/Authorization headers, the WebSocket Origin
-// check, names and host names, the OTA manifest from the update server, the board ID of an
-// uploaded image and DNS packets in the setup access point (tests/fuzz/run.sh, engine in
-// fuzz.h).
+// check, query parameters, names and host names, the OTA manifest from the update server, the
+// board ID of an uploaded image and DNS packets in the setup access point (tests/fuzz/run.sh,
+// engine in fuzz.h).
 //
 //   fuzz_core [rounds per target] [seed]
 #include <cstring>
@@ -23,6 +23,7 @@
 #include "lgal/net_config.h"
 #include "lgal/ota_image.h"
 #include "lgal/ota_manifest.h"
+#include "lgal/query.h"
 #include "lgal/ws_core.h"
 
 using namespace lgal::fuzz;
@@ -115,6 +116,12 @@ void t_strings(const Bytes& b) {
     lgal::ota::resolve_url("https://github.com/x/y/releases/latest/download/manifest.json", c);
     lgal::ota::resolve_url(c, "fw.bin");
     lgal::ota::resolve_url(c, c);
+    lgal::query::decode(c, tiny, sizeof(tiny));
+    if (lgal::query::decode(c, out, sizeof(out)) && std::strlen(out) > s.size()) std::abort();  // decoding only shortens
+    int64_t n = 0;
+    lgal::query::parse_int(c, &n);
+    if (lgal::query::parse_decimal(c, 1000, &n) && (n > 9000000000000000 || n < -9000000000000000)) std::abort();
+    lgal::query::describe_range(c, 1000, n, n, tiny, sizeof(tiny));
 }
 
 void t_manifest(const Bytes& b) {
@@ -169,6 +176,9 @@ std::vector<Bytes> string_seeds() {
             bytes("aq/tank/+/#"),
             bytes("v1.10.0-rc.1"),
             bytes("../../fw.bin?x=1#y"),
+            bytes("Riff+Becken%20%C3%A4%2c5"),
+            bytes("-1234.5678e3"),
+            bytes("9223372036854775807"),
             bytes("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n")};
 }
 

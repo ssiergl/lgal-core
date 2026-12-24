@@ -23,6 +23,7 @@ ${HOST_CXX:-c++} -std=c++20 -O1 -g -fno-omit-frame-pointer -fsanitize=address,un
     src/net_config.cpp \
     src/ota_manifest.cpp \
     src/ota_image.cpp \
+    src/query.cpp \
     src/ws_core.cpp \
     -o "$OUT/fuzz_core"
 ASAN_OPTIONS=detect_leaks=0 "$OUT/fuzz_core" "$@"

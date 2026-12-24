@@ -45,12 +45,52 @@ esp_err_t send_json(httpd_req_t* req, const char* json, const char* status = "20
 // translates based on the code. message: English plain text for logs/developers.
 esp_err_t send_error(httpd_req_t* req, const char* status, const char* code, const char* message);
 
-// Query parameter (?key=value, URL-decoded). false if missing,
-// invalid or longer than the buffer.
+// Required query parameter (?key=value, URL-decoded). false if missing,
+// invalid or longer than the buffer: the handler answers with an error.
 bool query_str(httpd_req_t* req, const char* key, char* out, size_t len);
 bool query_int(httpd_req_t* req, const char* key, int64_t* out);
 // Decimal number ("1.25") times scale, rounded – e.g. ml -> µl with scale 1000
 bool query_decimal(httpd_req_t* req, const char* key, int64_t scale, int64_t* out);
+// Whether the parameter is there at all, whatever its value
+bool query_has(httpd_req_t* req, const char* key);
+
+// Optional query parameter. Missing: true, *out stays as it is. Given, but not a number, empty, too
+// long or outside min..max: 400 "invalid_param" is sent with the allowed range, and false is
+// returned; the handler must then return ESP_OK immediately. So a typing error in a value never
+// counts as "not given". given (may be nullptr): whether the parameter is there.
+//
+// Text: allowed (may be nullptr) is the message for one that does not fit, else the key
+bool optional_str(httpd_req_t* req, const char* key, char* out, size_t len, bool* given = nullptr,
+                  const char* allowed = nullptr);
+// Decimal number times scale, as above; min and max are scaled values. With scale 1 whole numbers only.
+bool optional_decimal(httpd_req_t* req, const char* key, int64_t scale, int64_t min, int64_t max, int64_t* out,
+                      bool* given = nullptr);
+// The same for the narrower types of settings; min..max must fit into T
+template <typename T>
+bool optional_decimal(httpd_req_t* req, const char* key, int64_t scale, int64_t min, int64_t max, T* out,
+                      bool* given = nullptr) {
+    int64_t v = 0;
+    bool there = false;
+    if (!optional_decimal(req, key, scale, min, max, &v, &there)) return false;
+    if (there) *out = static_cast<T>(v);
+    if (given) *given = there;
+    return true;
+}
+template <typename T>
+bool optional_int(httpd_req_t* req, const char* key, int64_t min, int64_t max, T* out, bool* given = nullptr) {
+    return optional_decimal(req, key, 1, min, max, out, given);
+}
+// Fixed words: parse(value) takes over a known one and returns true; for any other value the
+// message is allowed ("mode=auto|manual")
+template <typename Parse>
+bool optional_word(httpd_req_t* req, const char* key, const char* allowed, Parse parse) {
+    char v[32] = "";
+    bool given = false;
+    if (!optional_str(req, key, v, sizeof(v), &given, allowed)) return false;
+    if (!given || parse(static_cast<const char*>(v))) return true;
+    send_error(req, "400 Bad Request", "invalid_param", allowed);
+    return false;
+}
 
 // Raw request body of at most max_len bytes. On failure an error is sent
 // (400 body_missing, 413 body_too_large, 408 timeout) and false is returned.

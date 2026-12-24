@@ -25,6 +25,7 @@ idf_component_register(
         "src/logbuf.cpp"
         "src/net.cpp"
         "src/http.cpp"
+        "src/query.cpp"
         "src/sysapi.cpp"
         "src/ota.cpp"
         "src/ota_manifest.cpp"

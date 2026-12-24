@@ -10,6 +10,15 @@ every version has a tag `v<version>`.
 
 ## Unreleased
 
+### Added
+
+- `http::optional_str()`, `optional_word()`, `optional_int()` and `optional_decimal()` read
+  optional query parameters and check them: a missing one keeps the preset value, a given one that
+  is not a number, empty, too long, out of range or an unknown word is answered with 400
+  `invalid_param` and what is allowed. With `query_str()`, `query_int()` and `query_decimal()` a
+  handler cannot tell the two apart; they stay for required parameters. `query_has()` tells whether
+  a parameter is there at all. The parsing (`query.h`) is host tested and fuzzed.
+
 ### Changed
 
 - `auth::login_location()` has no `engineering` parameter any more: the sign-in page does not

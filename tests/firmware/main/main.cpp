@@ -4,6 +4,7 @@
 // Build check of the core (tests/firmware): starts every module the way a device does and
 // sets each hook once, so the compiler and the linker see all of the core. The pins are
 // examples of an ESP32-S3 board; the image is not meant for a real device.
+#include <cstring>
 #include <string>
 
 #include "esp_log.h"
@@ -39,6 +40,26 @@ void log_event(const char* code, lgal::events::By, int32_t value) {
 }
 
 esp_err_t home_page(httpd_req_t* req) { return lgal::http::send_json(req, "{\"device\":\"test\"}"); }
+
+// A route of the device with optional parameters: checked by the core, preset when they are missing
+esp_err_t get_sample(httpd_req_t* req) {
+    char name[24] = "sample";
+    uint8_t level = 1;
+    uint32_t ul = 1000;
+    bool given = false, on = true;
+    if (!lgal::http::optional_str(req, "name", name, sizeof(name), &given, "name: max. 23 bytes") ||
+        !lgal::http::optional_int(req, "level", 0, 2, &level) ||
+        !lgal::http::optional_decimal(req, "ml", 1000, 1, 1000000, &ul) ||
+        !lgal::http::optional_word(req, "state", "state=on|off", [&on](const char* v) {
+            on = std::strcmp(v, "on") == 0;
+            return on || std::strcmp(v, "off") == 0;
+        }))
+        return ESP_OK;  // answered with 400
+    lgal::Json j;
+    j.obj().kv("name", name).kv("renamed", given).kv("level", static_cast<int>(level)).kv("ml", ul / 1000.0, 3);
+    j.kv("on", on).kv("raw", lgal::http::query_has(req, "raw")).end();
+    return lgal::http::send_json(req, j.c_str());
+}
 
 void write_status(lgal::Json& j) { j.kv("uptime_s", static_cast<int64_t>(xTaskGetTickCount() / configTICK_RATE_HZ)); }
 
@@ -99,6 +120,7 @@ extern "C" void app_main(void) {
     lgal::ws::on_message("ping", on_ping);
     lgal::ws::register_handlers(server);
     lgal::sysapi::set_home_page(home_page);
+    lgal::http::route(server, "/api/v1/sample", HTTP_GET, get_sample);
     lgal::sysapi::add_link("setup", "Setup wizard", "/setup");
     lgal::sysapi::add_info([](lgal::Json& j) { j.kv("board_rev", "1.0"); });
     lgal::sysapi::add_i18n("i18n.add({en:{busy:'The device is busy'},de:{busy:'Das Gerät ist beschäftigt'}});");

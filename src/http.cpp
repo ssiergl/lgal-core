@@ -3,15 +3,14 @@
 
 #include "lgal/http.h"
 
-#include <cctype>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <string>
 
 #include "esp_log.h"
 #include "lgal/auth.h"
 #include "lgal/json.h"
+#include "lgal/query.h"
 #include "lgal/settings.h"
 #include "lgal/setup_core.h"
 #include "lgal/ws.h"
@@ -201,59 +200,68 @@ esp_err_t send_error(httpd_req_t* req, const char* status, const char* code, con
 }
 
 namespace {
-int hex_value(char c) {
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-    return -1;
+
+enum class Param { Missing, Invalid, Ok };
+
+// Invalid: given, but longer than the buffer or not decodable
+Param param(httpd_req_t* req, const char* key, char* out, size_t len) {
+    if (httpd_req_get_url_query_len(req) == 0) return Param::Missing;
+    char q[CONFIG_HTTPD_MAX_URI_LEN + 1], raw[CONFIG_HTTPD_MAX_URI_LEN + 1];  // any query of an accepted URI
+    if (httpd_req_get_url_query_str(req, q, sizeof(q)) != ESP_OK) return Param::Invalid;
+    const esp_err_t err = httpd_query_key_value(q, key, raw, sizeof(raw));
+    if (err == ESP_ERR_NOT_FOUND) return Param::Missing;
+    return err == ESP_OK && query::decode(raw, out, len) ? Param::Ok : Param::Invalid;
 }
+
+constexpr size_t kNumberMax = 24;  // text of a number incl. terminator
+
+bool invalid(httpd_req_t* req, const char* message) {
+    send_error(req, "400 Bad Request", "invalid_param", message);
+    return false;
+}
+
 }  // namespace
 
 bool query_str(httpd_req_t* req, const char* key, char* out, size_t len) {
-    if (!out || len == 0) return false;
-    const size_t qlen = httpd_req_get_url_query_len(req);
-    if (qlen == 0 || qlen > 512) return false;
-    char q[513];
-    if (httpd_req_get_url_query_str(req, q, sizeof(q)) != ESP_OK) return false;
-    char raw[257];
-    if (httpd_query_key_value(q, key, raw, sizeof(raw)) != ESP_OK) return false;
-    // URL decoding (%XX, '+') so that names with umlauts/spaces arrive intact
-    size_t o = 0;
-    for (size_t i = 0; raw[i]; ++i) {
-        char c = raw[i];
-        if (c == '+') {
-            c = ' ';
-        } else if (c == '%' && hex_value(raw[i + 1]) >= 0 && hex_value(raw[i + 2]) >= 0) {
-            c = static_cast<char>(hex_value(raw[i + 1]) * 16 + hex_value(raw[i + 2]));
-            i += 2;
-            if (c == '\0') return false;  // %00 would cut the value short
-        }
-        if (o + 1 >= len) return false;  // too long: rather reject than truncate
-        out[o++] = c;
-    }
-    out[o] = '\0';
-    return true;
+    return param(req, key, out, len) == Param::Ok;
 }
 
 bool query_decimal(httpd_req_t* req, const char* key, int64_t scale, int64_t* out) {
-    char buf[24];
-    if (!query_str(req, key, buf, sizeof(buf)) || buf[0] == '\0') return false;
-    char* end = nullptr;
-    const double v = strtod(buf, &end);
-    if (!end || *end != '\0' || !(v == v) || v > 9.0e15 / scale || v < -9.0e15 / scale) return false;
-    const double scaled = v * static_cast<double>(scale);
-    *out = static_cast<int64_t>(scaled < 0 ? scaled - 0.5 : scaled + 0.5);
-    return true;
+    char buf[kNumberMax];
+    return param(req, key, buf, sizeof(buf)) == Param::Ok && query::parse_decimal(buf, scale, out);
 }
 
 bool query_int(httpd_req_t* req, const char* key, int64_t* out) {
-    char buf[24];
-    if (!query_str(req, key, buf, sizeof(buf)) || buf[0] == '\0') return false;
-    char* end = nullptr;
-    const long long v = strtoll(buf, &end, 10);
-    if (!end || *end != '\0') return false;
-    *out = v;
-    return true;
+    char buf[kNumberMax];
+    return param(req, key, buf, sizeof(buf)) == Param::Ok && query::parse_int(buf, out);
+}
+
+bool query_has(httpd_req_t* req, const char* key) {
+    char first[2];
+    return param(req, key, first, sizeof(first)) != Param::Missing;
+}
+
+bool optional_str(httpd_req_t* req, const char* key, char* out, size_t len, bool* given, const char* allowed) {
+    const Param p = param(req, key, out, len);
+    if (given) *given = p != Param::Missing;
+    return p != Param::Invalid || invalid(req, allowed ? allowed : key);
+}
+
+bool optional_decimal(httpd_req_t* req, const char* key, int64_t scale, int64_t min, int64_t max, int64_t* out,
+                      bool* given) {
+    char buf[kNumberMax];
+    const Param p = param(req, key, buf, sizeof(buf));
+    if (given) *given = p != Param::Missing;
+    if (p == Param::Missing) return true;
+    int64_t v = 0;
+    const bool ok = p == Param::Ok && (scale == 1 ? query::parse_int(buf, &v) : query::parse_decimal(buf, scale, &v));
+    if (ok && v >= min && v <= max) {
+        *out = v;
+        return true;
+    }
+    char range[96];
+    query::describe_range(key, scale, min, max, range, sizeof(range));
+    return invalid(req, range);
 }
 
 bool read_body(httpd_req_t* req, size_t max_len, std::string* body) {
