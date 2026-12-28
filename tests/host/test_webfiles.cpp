@@ -87,6 +87,6 @@ int main() {
     std::printf("webfiles\n");
     test_files();
     test_malformed();
-    std::printf("%d checks, %d failed\n", g_checks, g_fail);
+    std::printf("%d checks, %d failures\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }
