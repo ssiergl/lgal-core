@@ -20,7 +20,7 @@ addCore({
     'set.title': 'Settings', 'set.look': 'Appearance', 'set.lang': 'Language', 'set.theme': 'Theme', 'set.clock': 'Time format', 'clock.24': '24 hours', 'clock.12': '12 hours (AM/PM)',
     'theme.auto': 'Like the system', 'theme.dark': 'Dark', 'theme.light': 'Light',
     'set.mode': 'View', 'set.mode.hint': 'Simple shows what daily use needs. Pro adds details and the options of the network and MQTT. Settings made in Pro stay active in Simple. Stored in this browser.',
-    'set.device': 'Device', 'set.setup': 'Setup wizard',
+    'set.device': 'Device', 'set.setup': 'Setup wizard', 'set.maint': 'Maintenance and firmware update',
   },
 });
 

@@ -51,6 +51,7 @@ export function DeviceCard({ pro }) {
 
   const links = html`<ul class="links">
     <li><a href="setup">${t('set.setup')}</a></li>
+    <li><a href="#/maintenance">${t('set.maint')}</a></li>
   </ul>`;
   if (!doc) return html`<section class="card"><h2>${t('set.device')}</h2>${msg.node}${links}</section>`;
 

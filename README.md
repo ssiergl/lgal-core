@@ -22,8 +22,9 @@ and keeps its history from there.
   WebSocket, the maintenance, setup and login pages with their translations and the shared
   design of the brand repository.
 - **Web UI:** the frame for the pages of a device: header with the menu and the switch between
-  Simple and Pro, messages, dialogs, languages, live data, and the pages with all settings of the
-  core ([Web UI](#web-ui)).
+  Simple and Pro, messages, dialogs, languages, live data, and the pages for everything the core
+  does: settings, maintenance with updates and factory reset, access to the engineering area
+  ([Web UI](#web-ui)).
 - **Updates over the network:** upload, release manifest with stable and beta channel,
   rollback when a new image does not become reachable.
 - **MQTT** with TLS, settings, RAM log, event hook, status LED, button, supply voltage.
@@ -101,6 +102,9 @@ startApp({
   MQTT, API keys, device name). `settings` is a component with the cards of the device, `topics`
   lists its MQTT topics. The status LED calls the state of the device at work `led.s.active` and
   `led.n.active`, texts to replace.
+- **Maintenance and engineering:** `busy` tells the update cards when the device is at work.
+  `engineering` is a component with the sections of the engineering page, which the core shows once
+  the area is unlocked.
 - **Data:** `lib/store.js` holds what several pages show and loads it again on its own; the device
   adds its data with `addData()` and takes the live values from `onLive()` of `lib/api.js`.
 - **Addresses** are relative (`api/v1/…`, `ui/…`), so the web UI also works behind a proxy path, as

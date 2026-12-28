@@ -15,4 +15,9 @@ export const device = {
   // MQTT topics of the device below the base topic, for the list on the settings page; control: those
   // it listens to when control via MQTT is allowed
   topics: { state: [], control: [] },
+  // true while the device is at work and an update has to wait; state is that of lib/store.js
+  busy: state => false,
+  // Component with the sections of the engineering page, shown while the area is unlocked. It puts
+  // UpdateSection (views/engineering.js) among them; without a component the page has that one alone.
+  engineering: null,
 };

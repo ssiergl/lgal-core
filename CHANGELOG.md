@@ -35,10 +35,11 @@ every version has a tag `v<version>`.
   served together with the license texts.
 - The web UI of the Doser becomes the one of every device: the core has the frame with the header,
   the menu, the switch between Simple and Pro, messages, dialogs, languages and live data, a device
-  hands its pages to `startApp()` and adds its texts and styles. The settings page comes along with
-  everything the core does: appearance, time, status LED, sign-in, network, MQTT, API keys and
-  device name. A text of the core that has to say more on a device can be replaced there.
-  `tools/check_translations.py` and the ESLint rules in `tests/lint/` check both parts.
+  hands its pages to `startApp()` and adds its texts and styles. The pages for everything the core
+  does come along: settings (appearance, time, status LED, sign-in, network, MQTT, API keys, device
+  name), maintenance with updates and factory reset, and the access to the engineering area. A text
+  of the core that has to say more on a device can be replaced there. `tools/check_translations.py`
+  and the ESLint rules in `tests/lint/` check both parts.
 - `POST /api/v1/system/factory_reset` resets the device to its factory state after the admin
   password was entered again. The Doser had it on its own. `settings::set_factory_reset_hook()` lets
   a device stop its actuators and clear its own memory first, for the button as well.

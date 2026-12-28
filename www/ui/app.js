@@ -4,6 +4,7 @@
 // Frame of the web UI: header with the menu and the Simple/Pro switch, banners, footer, hash router
 // and start-up. The app.js of the device calls startApp() with its pages.
 import { render } from 'preact';
+import { useRef, useState } from 'preact/hooks';
 import { drawReef } from '../lib/reef.js';  // of the brand repository, served as /ui/lib/reef.js
 import { device } from './lib/device.js';
 import { html } from './lib/html.js';
@@ -12,6 +13,8 @@ import { setMode, usePrefs } from './lib/prefs.js';
 import { useHash } from './lib/route.js';
 import { start, useStore } from './lib/store.js';
 import { DialogHost } from './lib/ui.js';
+import { EngDialog, EngineeringView, lockForeignUnlock } from './views/engineering.js';
+import { MaintenanceView } from './views/maintenance.js';
 import { SettingsView } from './views/settings.js';
 
 addCore({
@@ -42,6 +45,8 @@ const corePages = {
     icon: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm8 3-2-.6-.6-1.5 1-1.8-1.5-1.5-1.8 1-1.5-.6L13 4h-2l-.6 2-1.5.6-1.8-1L5.6 7.1l1 1.8L6 10.4 4 11v2l2 .6.6 1.5-1 1.8 1.5 1.5 1.8-1 1.5.6.6 2h2l.6-2 1.5-.6 1.8 1 1.5-1.5-1-1.8.6-1.5 2-.6z',
     view: () => html`<${SettingsView}/>`,
   },
+  maintenance: { nav: 'settings', view: () => html`<${MaintenanceView}/>` },
+  engineering: { nav: 'settings', view: () => html`<${EngineeringView}/>` },
 };
 let pages = corePages;
 
@@ -68,13 +73,22 @@ function Header({ route }) {
   </div><${Nav} route=${route} cls="tabs"/></header>`;
 }
 
+// Hidden access to the engineering area: click the version 7 times quickly
 function Footer() {
   const s = useStore();
+  const clicks = useRef([]);
+  const [eng, setEng] = useState(false);
   const ver = s.info && s.info.firmware ? s.info.firmware.version : '';
+  const tap = () => {
+    const now = Date.now();
+    clicks.current = clicks.current.filter(c => now - c < 3000).concat(now);
+    if (clicks.current.length >= 7) { clicks.current = []; setEng(true); }
+  };
   return html`<footer>
     <span>© LG Aquatic Life</span>
-    <button class="ver">Firmware ${ver}</button>
-  </footer>`;
+    <button class="ver" onClick=${tap}>Firmware ${ver}</button>
+  </footer>
+  ${eng && html`<${EngDialog} onClose=${() => setEng(false)}/>`}`;
 }
 
 function Banners() {
@@ -109,6 +123,7 @@ export async function startApp(options) {
   pages = { ...device.pages, ...corePages };
   await ready();  // dictionary of the cached language before the first paint
   initLang();
+  lockForeignUnlock();
   start();
   const root = document.getElementById('app');
   root.textContent = '';  // boot placeholder
