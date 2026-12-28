@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Build check of the core (tests/firmware): starts every module the way a device does and
-// sets each hook once, so the compiler and the linker see all of the core. The pins are
-// examples of an ESP32-S3 board; the image is not meant for a real device.
+// sets each hook once, so the compiler and the linker see all of the core. The pins are those
+// of the LGAL base (lgal/base_pins.h); the image is not meant for a real device.
 #include <cstring>
 #include <string>
 
@@ -12,6 +12,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lgal/auth.h"
+#include "lgal/base_pins.h"
 #include "lgal/button.h"
 #include "lgal/captive.h"
 #include "lgal/device.h"
@@ -84,9 +85,9 @@ void on_data(const char* topic, int topic_len, const char*, int data_len, bool) 
 extern "C" void app_main(void) {
     lgal::entropy::init();
     lgal::led::Config led{};
-    led.red = GPIO_NUM_4;
-    led.green = GPIO_NUM_5;
-    led.blue = GPIO_NUM_6;
+    led.red = lgal::base::kLedRed;
+    led.green = lgal::base::kLedGreen;
+    led.blue = lgal::base::kLedBlue;
     lgal::led::init(led);
 
     lgal::logbuf::init();
@@ -96,27 +97,27 @@ extern "C" void app_main(void) {
     lgal::events::set_hook(log_event);
 
     lgal::supply::Config supply{};
-    supply.gpio = GPIO_NUM_7;
-    supply.divider = 11;
+    supply.gpio = lgal::base::kSupplySense;
+    supply.divider = lgal::base::kSupplyDivider;
     supply.limits = {.missing_mv = 12000, .low_mv = 20000};
     lgal::supply::init(supply);
     // without its supply the rail of the board is only back-fed through the pins: LAN stays off
     const bool powered = lgal::supply::boot_state() != lgal::supply::State::Missing;
 
     lgal::net::EthConfig eth{};
-    eth.spi_host = SPI2_HOST;
-    eth.mosi = GPIO_NUM_11;
-    eth.miso = GPIO_NUM_13;
-    eth.sclk = GPIO_NUM_12;
-    eth.cs = GPIO_NUM_10;
-    eth.int_gpio = GPIO_NUM_9;
+    eth.spi_host = lgal::base::kEthSpiHost;
+    eth.mosi = lgal::base::kEthMosi;
+    eth.miso = lgal::base::kEthMiso;
+    eth.sclk = lgal::base::kEthSclk;
+    eth.cs = lgal::base::kEthCs;
+    eth.int_gpio = lgal::base::kEthInt;
     eth.clock_mhz = CONFIG_LGAL_ETH_SPI_CLOCK_MHZ;
     eth.enabled = powered;
     ESP_ERROR_CHECK(lgal::net::init(eth));
     lgal::captive::start();
     lgal::i2c::Config i2c{};
-    i2c.sda = GPIO_NUM_8;
-    i2c.scl = GPIO_NUM_14;
+    i2c.sda = lgal::base::kI2cSda;
+    i2c.scl = lgal::base::kI2cScl;
     // a board starts without its clock module too: the time then comes from NTP alone
     if (powered && (lgal::i2c::init(i2c) != ESP_OK || lgal::rtc::init() != ESP_OK)) ESP_LOGW(TAG, "No clock module");
     lgal::rtc_trim::init();
@@ -153,7 +154,7 @@ extern "C" void app_main(void) {
     lgal::ota::start_rollback_guard([] { return lgal::http::handle() != nullptr; });
 
     lgal::button::Config btn{};
-    btn.gpio = GPIO_NUM_0;
+    btn.gpio = lgal::base::kButton;
     btn.on_setup_ap = [] { lgal::net::start_setup_ap(true); };
     btn.on_factory_reset = [] { lgal::settings::factory_reset(); };
     lgal::button::init(btn);

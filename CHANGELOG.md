@@ -24,6 +24,8 @@ every version has a tag `v<version>`.
 - `supply.h`, from the Doser as well, measures the supply voltage of the board behind a voltage
   divider and tells an undervoltage from a missing supply (USB power only). The pin, the divider
   and the thresholds come from the device.
+- `base_pins.h` names the pins that all boards of the series share: LAN module, I²C bus, RGB light,
+  button and supply sense.
 
 ### Changed
 

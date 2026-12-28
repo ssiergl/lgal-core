@@ -50,8 +50,9 @@ The device provides:
 | The [brand repository](https://github.com/ssiergl/lgal-brand) as submodule `brand/` (or `LGAL_BRAND_DIR`) | device repository |
 | Hooks: OTA guard and lock, home page, links and info of the maintenance page, its own texts (`sysapi::add_i18n`) | application code |
 
-The headers in `include/lgal/` describe each module. ESP-IDF 6.1 or newer; the managed
-components are listed in `idf_component.yml`. A minimal device with all of it is
+The headers in `include/lgal/` describe each module. The pins that all boards of the series share
+are in `lgal/base_pins.h`, the device names those of its own parts. ESP-IDF 6.1 or newer; the
+managed components are listed in `idf_component.yml`. A minimal device with all of it is
 `tests/firmware/`: its `sdkconfig.defaults` lists the ESP-IDF options the core needs, its
 `main.cpp` starts every module and sets each hook.
 
