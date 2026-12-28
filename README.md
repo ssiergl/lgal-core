@@ -15,7 +15,9 @@ and keeps its history from there.
 ## What it does
 
 - **Network:** Ethernet (W5500) as the main connection, Wi-Fi as fallback, setup access point
-  with captive portal, mDNS, time via NTP.
+  with captive portal, mDNS.
+- **Clock:** time via NTP, a DS3231 module on the I²C bus that keeps it without a network and
+  whose drift is trimmed, time zones with summer time.
 - **Web server:** HTTP API with sign-in (admin password, API keys, engineering area),
   WebSocket, the maintenance, setup and login pages with their translations.
 - **Updates over the network:** upload, release manifest with stable and beta channel,
@@ -57,7 +59,7 @@ components are listed in `idf_component.yml`. A minimal device with all of it is
 
 | What | Run |
 |---|---|
-| Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, time zones, random source | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
+| Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, time zones, clock module, random source | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
 | Fuzzer of the parsers that see input from outside the device | `tests/fuzz/run.sh [rounds] [seed]` |
 | Static analysis | `tests/lint/cppcheck.sh` |
 | Build check of the minimal device (the folder of the core must be named `lgal_core`) | `idf.py -C tests/firmware -DLGAL_BRAND_DIR=<lgal-brand checkout> build` |

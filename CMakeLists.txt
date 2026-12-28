@@ -48,12 +48,18 @@ idf_component_register(
         "src/ws.cpp"
         "src/posix_tz.cpp"
         "src/timesync.cpp"
+        "src/i2c_bus.cpp"
+        "src/rtc_core.cpp"
+        "src/rtc.cpp"
+        "src/rtc_trim_core.cpp"
+        "src/rtc_trim.cpp"
     INCLUDE_DIRS "include"
     EMBED_TXTFILES "www/recovery.html" "www/i18n.js" "${flags_js}" "www/login.html" "www/setup.html"
     REQUIRES
         bootloader_support
         esp_bootloader_format
         esp_driver_gpio
+        esp_driver_i2c
         esp_driver_ledc
         esp_driver_spi
         esp_eth

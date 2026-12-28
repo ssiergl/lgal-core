@@ -39,4 +39,6 @@ suite device_name device_name.cpp
 suite ws ws_core.cpp json.cpp json_reader.cpp
 suite ota_manifest ota_manifest.cpp ota_image.cpp json_reader.cpp
 suite posix_tz posix_tz.cpp
+suite rtc rtc_core.cpp
+suite rtc_trim rtc_trim_core.cpp
 suite entropy

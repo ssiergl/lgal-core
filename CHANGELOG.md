@@ -16,6 +16,11 @@ every version has a tag `v<version>`.
   a local time as UTC, also for the hour that is skipped or repeated when the clocks change.
   `civil_time.h` converts between a calendar date and Unix time. Both come from the LGAL Doser and
   are host tested, the rules are fuzzed.
+- The DS3231 clock module, also from the Doser: `i2c_bus.h` starts the I²C bus of the board and
+  takes the chips a device adds to it, `rtc.h` reads and sets the module, `rtc_trim.h` keeps it in
+  phase with the time server, trims its drift and tells when its battery is empty.
+  `rtc_trim::hooks()` connects all of it to `timesync::init()`.
+- `nvs_blob.h` keeps a struct with its version in NVS.
 
 ### Changed
 
