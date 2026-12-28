@@ -31,6 +31,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import typing
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ap_password  # noqa: E402
@@ -40,7 +41,16 @@ import device  # noqa: E402
 PARTITION = "fctry"
 NAMESPACE = "lgal"
 KEY = "secret"
-KEY_BOARD_REV = "board_rev"  # revision times ten
+
+
+class Value(typing.NamedTuple):
+    """A number from 0 to 255 in the factory partition and the option that gives it. Without the
+    option nothing is stored and the firmware takes its default."""
+    option: str  # "--board-rev"
+    key: str  # name in the partition
+    help: str
+    parse: typing.Callable[[str], int]  # text of the option -> number, ValueError when it is wrong
+    report: typing.Callable[[typing.Optional[int]], str]  # line printed at the end, None = not stored
 
 
 def parse_board_rev(text: str) -> int:
@@ -49,6 +59,15 @@ def parse_board_rev(text: str) -> int:
     if not m:
         raise ValueError(f"board revision as major.minor, e.g. 1.1: {text!r}")
     return int(m.group(1)) * 10 + int(m.group(2))
+
+
+def report_board_rev(rev: typing.Optional[int]) -> str:
+    major, minor = divmod(rev or 10, 10)
+    return f"Board revision: {major}.{minor}"
+
+
+BOARD_REV = Value("--board-rev", "board_rev", "revision of the circuit board, e.g. 1.1 (default: 1.0)",
+                  parse_board_rev, report_board_rev)
 
 
 def factory_partition():
@@ -79,15 +98,18 @@ def read_mac(port) -> bytes:
     return ap_password.parse_mac(m.group(1))
 
 
-def nvs_image(secret: str, board_rev: int, size: int, out: pathlib.Path) -> None:
+def nvs_rows(secret: str, numbers: typing.Dict[str, int]) -> str:
+    """Input of nvs_partition_gen.py: the secret and the numbers by key."""
+    rows = f"key,type,encoding,value\n{NAMESPACE},namespace,,\n{KEY},data,string,{secret}\n"
+    return rows + "".join(f"{key},data,u8,{n}\n" for key, n in numbers.items())
+
+
+def nvs_image(rows: str, size: int, out: pathlib.Path) -> None:
     idf = os.environ.get("IDF_PATH")
     if not idf:
         sys.exit("IDF_PATH is not set (source export.sh first)")
     gen = pathlib.Path(idf) / "components" / "nvs_flash" / "nvs_partition_generator" / "nvs_partition_gen.py"
     src = out.with_suffix(".csv")
-    rows = f"key,type,encoding,value\n{NAMESPACE},namespace,,\n{KEY},data,string,{secret}\n"
-    if board_rev:
-        rows += f"{KEY_BOARD_REV},data,u8,{board_rev}\n"
     src.write_text(rows)
     try:
         r = subprocess.run([sys.executable, str(gen), "generate", str(src), str(out), hex(size)],
@@ -98,19 +120,22 @@ def nvs_image(secret: str, board_rev: int, size: int, out: pathlib.Path) -> None
         sys.exit("nvs_partition_gen failed:\n" + r.stdout + r.stderr)
 
 
-def main() -> None:
+def main(device_values: typing.Sequence[Value] = ()) -> None:
+    """A device that keeps numbers of its own in the partition starts the tool with them."""
+    values = [*device_values, BOARD_REV]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-p", "--port", help="serial port of the device")
     ap.add_argument("--mac", help="base MAC instead of reading it from the device")
     ap.add_argument("--master-file", default=str(ap_password.MASTER_FILE),
                     help="manufacturer master (default: factory.secret)")
-    ap.add_argument("--board-rev", help="revision of the circuit board, e.g. 1.1 (default: 1.0)")
+    for v in values:
+        ap.add_argument(v.option, dest=v.key, help=v.help)
     ap.add_argument("--dry-run", action="store_true", help="build the partition image, write nothing")
     args = ap.parse_args()
     if not args.port and not (args.dry_run and args.mac):
         sys.exit("--port is needed (or --mac with --dry-run)")
     try:
-        board_rev = parse_board_rev(args.board_rev) if args.board_rev else 0
+        numbers = {v.key: v.parse(text) for v in values if (text := getattr(args, v.key))}
     except ValueError as e:
         sys.exit(str(e))
 
@@ -121,14 +146,14 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory() as tmp:
         image = pathlib.Path(tmp) / "fctry.bin"
-        nvs_image(secret, board_rev, size, image)
+        nvs_image(nvs_rows(secret, numbers), size, image)
         if args.dry_run:
             print(f"Partition image ok ({image.stat().st_size} bytes for 0x{offset:X}), nothing written.")
         else:
             esptool(["write-flash", hex(offset), str(image)], args.port)
             print(f"Device secret written to '{PARTITION}' at 0x{offset:X}.")
-    rev = board_rev or 10
-    print(f"Board revision: {rev // 10}.{rev % 10}")
+    for v in values:
+        print(v.report(numbers.get(v.key)))
     print()
     ap_password.print_label(mac, secret, engineering=True)
 
