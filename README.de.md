@@ -19,7 +19,8 @@ ihre Historie von dort mit.
 - **Uhr:** Zeit per NTP, ein DS3231-Modul am I²C-Bus, das sie ohne Netz weiterführt und dessen
   Gang nachgestellt wird, Zeitzonen mit Sommerzeit.
 - **Webserver:** HTTP-API mit Anmeldung (Admin-Passwort, API-Schlüssel, Engineering-Bereich),
-  WebSocket, die Seiten Wartung, Einrichtung und Anmeldung mit ihren Übersetzungen.
+  WebSocket, die Seiten Wartung, Einrichtung und Anmeldung mit ihren Übersetzungen und der
+  gemeinsamen Gestaltung aus dem Brand-Repository.
 - **Updates über das Netz:** Hochladen, Release-Manifest mit stabilem und Beta-Kanal,
   Rückfall, wenn ein neues Image nicht erreichbar wird.
 - **MQTT** mit TLS, Einstellungen, RAM-Log, Ereignis-Hook, Status-LED, Taster,
@@ -71,6 +72,7 @@ sich von Gerät zu Gerät unterscheidet, lesen sie aus dessen Dateien: `CMakeLis
 | `release.sh` | baut die Release-Dateien jeder Platine und Modulvariante nach `dist/`, mit dem Update-Manifest (`make_manifest.py`) und der SBOM jedes Builds (`sbom.py`) |
 | `release_notes.py`, `channel_manifest.py` | der Text eines GitHub-Releases aus `CHANGELOG.md` und den Commits, das Manifest des Beta-Kanals |
 | `check_image_size.py` | schlägt fehl, wenn ein Image seinen OTA-Bereich über eine Grenze hinaus füllt |
+| `pack_web.py` | packt Dateien der Webseiten für die Firmware, der Bau ruft es auf |
 | `third_party_notices.py` | schreibt `THIRD-PARTY-NOTICES.txt` aus den Lizenzdateien aller Teile der Firmware |
 
 ## Tests
