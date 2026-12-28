@@ -10,6 +10,9 @@
 //                                   device-specific keys (add_info)
 //   GET    /api/v1/system/log       RAM log (text)
 //   POST   /api/v1/system/reboot    reboot (after set_restart_hook)
+//   POST   /api/v1/system/factory_reset  {"password":"…"}  settings::factory_reset(); needs a
+//                                   browser session and the admin password again
+//                                   (auth::confirm_password) -> {"status":"rebooting"}
 //   GET    /api/v1/system/coredump  last core dump (ELF), 404 if none
 //   DELETE /api/v1/system/coredump  delete core dump
 //   GET    /api/v1/system/language  current and available languages (without login: the

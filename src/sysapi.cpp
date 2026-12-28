@@ -24,6 +24,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "lgal/auth.h"
 #include "lgal/device.h"
 #include "lgal/device_name.h"
 #include "lgal/events.h"
@@ -241,6 +242,29 @@ esp_err_t post_reboot(httpd_req_t* req) {
     http::send_json(req, "{\"status\":\"rebooting\"}");
     if (xTaskCreate(reboot_task, "reboot", 4096, nullptr, 5, nullptr) != pdPASS) restart(esp_timer_get_time());
     return ESP_OK;
+}
+
+void factory_task(void*) {
+    vTaskDelay(pdMS_TO_TICKS(500));  // let the answer go out
+    settings::factory_reset();
+}
+
+esp_err_t post_factory_reset(httpd_req_t* req) {
+    if (!http::authorize(req)) return ESP_OK;
+    std::string text;
+    JsonReader doc;
+    JsonToken tokens[8];
+    if (!http::read_json(req, 256, &text, &doc, tokens, 8)) return ESP_OK;
+    char pw[72] = "";
+    if (!doc.root()["password"].get(pw, sizeof(pw)))
+        return http::send_error(req, "400 Bad Request", "invalid_param", "password");
+    const bool ok = auth::confirm_password(req, pw);
+    std::memset(pw, 0, sizeof(pw));
+    if (!ok) return ESP_OK;
+    ESP_LOGW(TAG, "Factory reset requested via API");
+    if (xTaskCreate(factory_task, "factory", 4096, nullptr, 5, nullptr) != pdPASS)
+        return http::send_error(req, "500 Internal Server Error", "internal_error", "no task");
+    return http::send_json(req, "{\"status\":\"rebooting\"}");
 }
 
 esp_err_t get_coredump(httpd_req_t* req) {
@@ -523,6 +547,7 @@ esp_err_t register_handlers(httpd_handle_t server) {
     reg(server, "/api/v1/system/info", HTTP_GET, get_info);
     reg(server, "/api/v1/system/log", HTTP_GET, get_log);
     reg(server, "/api/v1/system/reboot", HTTP_POST, post_reboot);
+    reg(server, "/api/v1/system/factory_reset", HTTP_POST, post_factory_reset);
     reg(server, "/api/v1/system/coredump", HTTP_GET, get_coredump);
     reg(server, "/api/v1/system/coredump", HTTP_DELETE, delete_coredump);
     reg(server, "/i18n.js", HTTP_GET, get_i18n);

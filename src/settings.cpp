@@ -23,6 +23,7 @@ constexpr const char* kKeySetupDone = "setup_done";
 constexpr const char* kKeyLanguage = "lang";
 constexpr const char* kKeyLedNight = "led_night";
 char s_lang[4] = "";  // cache, empty = not loaded yet
+void (*s_reset_hook)() = nullptr;
 
 // LED night mode: read by the main loop, written by the HTTP task
 struct NightBlob {
@@ -146,7 +147,10 @@ esp_err_t set_led_night(const led::NightMode& n) {
     return ESP_OK;
 }
 
+void set_factory_reset_hook(void (*prepare)()) { s_reset_hook = prepare; }
+
 void factory_reset() {
+    if (s_reset_hook) s_reset_hook();
     ESP_LOGW(TAG, "Factory reset: erasing NVS and data partition");
     ota::keep_pending_on_restart();  // a new firmware is checked again, not rolled back
     nvs_flash_deinit();

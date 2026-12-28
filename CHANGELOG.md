@@ -39,6 +39,9 @@ every version has a tag `v<version>`.
   everything the core does: appearance, time, status LED, sign-in, network, MQTT, API keys and
   device name. A text of the core that has to say more on a device can be replaced there.
   `tools/check_translations.py` and the ESLint rules in `tests/lint/` check both parts.
+- `POST /api/v1/system/factory_reset` resets the device to its factory state after the admin
+  password was entered again. The Doser had it on its own. `settings::set_factory_reset_hook()` lets
+  a device stop its actuators and clear its own memory first, for the button as well.
 - `tools/provision.py` writes the device secret and the board revision of a new device and prints
   its label, `ap_password.py` computes the label again, `ota_upload.py` installs a build over the
   network. They come from the Doser and now read the name of the firmware and the device type from

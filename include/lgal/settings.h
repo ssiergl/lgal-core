@@ -28,7 +28,11 @@ led::NightMode led_night();
 esp_err_t set_led_night(const led::NightMode& n);  // ESP_ERR_INVALID_ARG if !led::valid(n)
 
 // Factory reset: erase NVS completely and the data partition "storage",
-// then reboot. Does not return.
+// then reboot. Does not return. Used by POST /api/v1/system/factory_reset (sysapi.h) and by the
+// device for its button.
 [[noreturn]] void factory_reset();
+// Called first in factory_reset(), e.g. to stop the actuators and to clear what the device keeps
+// elsewhere, as in an EEPROM.
+void set_factory_reset_hook(void (*prepare)());
 
 }  // namespace lgal::settings

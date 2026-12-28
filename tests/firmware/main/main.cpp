@@ -145,6 +145,7 @@ extern "C" void app_main(void) {
     lgal::sysapi::add_info([](lgal::Json& j) { j.kv("board_rev", lgal::device::board_version()); });
     lgal::sysapi::add_i18n("i18n.add({en:{busy:'The device is busy'},de:{busy:'Das Gerät ist beschäftigt'}});");
     lgal::sysapi::set_restart_hook([] { ESP_LOGI(TAG, "Restart"); });
+    lgal::settings::set_factory_reset_hook([] { ESP_LOGI(TAG, "Factory reset"); });
     lgal::ota::set_guard([](std::string& reason) {
         if (!s_busy) return true;
         reason = "busy";  // the pages translate it with the texts of add_i18n
