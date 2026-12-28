@@ -23,8 +23,8 @@ menu "LG Aquatic Life Core"
         default ""
         help
             Set by a device with a web UI in its sdkconfig.defaults: the folder of its
-            pages in the device repository (e.g. "components/webui/www"). lgal/webfiles.h
-            serves them. Empty = no web UI, "/" shows the maintenance page.
+            pages in the device repository (e.g. "components/webui/www"), see README.md,
+            "Web UI". Empty = no web UI, "/" shows the maintenance page.
 
     config LGAL_LED_ACTIVE_NAME
         string "API name of the LED state of the device at work"

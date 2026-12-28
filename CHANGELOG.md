@@ -31,8 +31,13 @@ every version has a tag `v<version>`.
 - `webfiles.h` serves the files of the web pages, which `tools/pack_web.py` packs when building:
   the shared design from the brand repository (style sheet, logo, background reef) and the icons.
   So far each device had to bring them with its web UI, without them the sign-in and setup pages
-  had no style. A device with a web UI names its folder in `CONFIG_LGAL_WEB_UI_DIR`: its page
-  becomes the start page, and its files are served together with the license texts.
+  had no style. A device with a web UI names its folder in `CONFIG_LGAL_WEB_UI_DIR`: its files are
+  served together with the license texts.
+- The web UI of the Doser becomes the one of every device: the core has the frame with the header,
+  the menu, the switch between Simple and Pro, messages, dialogs, languages and live data, a device
+  hands its pages to `startApp()` and adds its texts and styles. A text of the core that has to say
+  more on a device can be replaced there. `tools/check_translations.py` and the ESLint rules in
+  `tests/lint/` check both parts.
 - `tools/provision.py` writes the device secret and the board revision of a new device and prints
   its label, `ap_password.py` computes the label again, `ota_upload.py` installs a build over the
   network. They come from the Doser and now read the name of the firmware and the device type from

@@ -5,8 +5,9 @@
 """Writes THIRD-PARTY-NOTICES.txt of the device repository from the license files of the
 components that end up in its firmware image.
 
-The texts are copied from the local ESP-IDF tree ($IDF_PATH), the managed components and the
-vendored web libraries (components/webui/www/vendor) of the device, so nothing is typed by hand.
+The texts are copied from the local ESP-IDF tree ($IDF_PATH), the managed components of the device
+and, when it has a web UI, the vendored web libraries (www/ui/vendor of the core, vendor/ in the
+folder of its own web UI), so nothing is typed by hand.
 The list below names every part the LG Aquatic Life devices use, a device gets those it has. A
 component the list does not know stops the tool, so no license is forgotten.
 
@@ -65,7 +66,7 @@ def mc(*p):
 
 
 def vendor(*p):
-    return os.path.join(device.ROOT, "components", "webui", "www", "vendor", *p)
+    return os.path.join(device.CORE, "www", "ui", "vendor", *p)
 
 
 def component_version(name):
@@ -75,11 +76,14 @@ def component_version(name):
 
 
 def vendored():
-    """Versions of the vendored web libraries by package, from the table in their README."""
-    if not os.path.isfile(vendor("README.md")):
-        return {}  # no web UI of its own
-    with open(vendor("README.md"), encoding="utf-8") as f:
-        return dict(re.findall(r"^\|[^|]+\| ([\w@/.-]+) ([0-9][^ |]*) \|", f.read(), re.M))
+    """Versions of the vendored web libraries by package, from the tables in their READMEs: those of
+    the core for a device with a web UI and those it adds."""
+    ui, found = device.web_ui(), {}
+    for readme in (vendor("README.md"), ui / "vendor" / "README.md") if ui else ():
+        if os.path.isfile(readme):
+            with open(readme, encoding="utf-8") as f:
+                found.update(re.findall(r"^\|[^|]+\| ([\w@/.-]+) ([0-9][^ |]*) \|", f.read(), re.M))
+    return found
 
 
 def header_comment(path, last_line):

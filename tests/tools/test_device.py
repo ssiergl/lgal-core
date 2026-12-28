@@ -17,6 +17,14 @@ def test_reads_the_device_repository():
     assert device.name() == "LGAL Test"
 
 
+def test_web_ui(repo):
+    assert device.web_ui() is None
+    (repo / "sdkconfig.defaults").write_text('CONFIG_LGAL_WEB_UI_DIR="components/webui/www"\n')
+    assert device.web_ui() == repo / "components" / "webui" / "www"
+    (repo / "sdkconfig.defaults").unlink()  # the core on its own
+    assert device.web_ui() is None
+
+
 def test_for_shell_scripts(repo):
     for what, want in (("root", str(repo.resolve())), ("project", "lgal_test"), ("type", "test")):
         r = subprocess.run([sys.executable, str(TOOLS / "device.py"), what], capture_output=True, text=True)

@@ -1,0 +1,69 @@
+/* SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* Styles of the web UI that every device has. The shared design (tokens, cards, buttons, forms,
+   background) is /ui/lgal.css from the brand repository, loaded before this file; the style.css of
+   the device comes after it. */
+
+/* ---- frame ---- */
+/* header: the device name alone; a long name wraps to a second line on narrow screens and is
+   only then cut off with "…" */
+.brand .dev-name {
+  font-size: 16px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+@media (max-width: 479px) { .brand .dev-name { font-size: 14px; } }
+.page-head h1 { min-width: 0; overflow-wrap: anywhere; }
+.page-head .chip { align-self: center; }
+/* a dialog with three choices: wider, all buttons in one row from tablet width on */
+@media (min-width: 600px) {
+  .dialog.ask3 { width: min(600px, 100%); }
+  .dialog.ask3 .row.end { flex-wrap: nowrap; }
+  .dialog.ask3 .row.end button { white-space: nowrap; }
+}
+
+/* ---- values, messages, progress ---- */
+.err { color: var(--err); }
+.warn { color: var(--warn); }
+.acc { color: var(--acc); }
+.card .ok { color: var(--ok); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.msg { margin-top: 10px; font-size: 13px; padding: 7px 10px; border-radius: 8px; white-space: pre-line; }
+.msg.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.msg.err { color: var(--err); background: color-mix(in srgb, var(--err) 10%, transparent); }
+.bar { height: 6px; border-radius: 3px; background: var(--card-2); overflow: hidden; margin-top: 4px; }
+.bar i { display: block; height: 100%; border-radius: 3px; background: var(--acc); transition: width .3s ease; }
+.bar.indet i { width: 40% !important; animation: indet 1.4s ease-in-out infinite; }
+@keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .bar.indet i { animation: none; } }
+.stats { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0 0 14px; font-size: 14px; }
+.stats dt { color: var(--mut); }
+.stats dd { margin: 0; text-align: right; }
+.stats dd .bar { margin-left: auto; max-width: 160px; }
+
+/* ---- forms ---- */
+.field .switch, td .switch { margin-top: 0; }
+label.field { display: grid; gap: 6px; font-size: 13px; color: var(--mut); font-weight: 600; }
+.field .lbl { font-size: 13px; color: var(--mut); font-weight: 600; }
+.amount { display: inline-flex; align-items: center; background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; }
+.amount:focus-within { outline: 2px solid var(--acc); outline-offset: 2px; }
+.amount input { border: 0; background: transparent; width: 7ch; text-align: right; outline: none; }
+.amount span { padding: 0 10px 0 2px; color: var(--mut); font-size: 13px; font-weight: 500; }
+label.field input[type=text] { max-width: 320px; }
+.seg { flex-wrap: wrap; max-width: 100%; }
+.field > .seg, .field > .amount, .field > .lgp { justify-self: start; }
+input[type=time], input[type=date], .amount { min-height: 38px; }
+input.bad, select.bad, .amount.bad { border-color: var(--err); }
+.row.nowrap { flex-wrap: nowrap; }
+.row.nowrap input { flex: 1; min-width: 0; }
+.row.between { justify-content: space-between; }
+.savebar { margin-top: 16px; }
+.sub { border-top: 1px solid var(--line); margin-top: var(--gap); padding-top: 12px; }
+fieldset.sub { border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px 14px; margin: 16px 0 0; min-width: 0; }
+fieldset.sub legend { font-size: 13px; font-weight: 650; padding: 0 6px; }
+fieldset.sub > button { margin-top: 14px; }
+.ipgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0 10px; }
+.ipgrid .field input { width: 100%; }
+.ipgrid label.field { align-content: start; }
+.ipgrid label.field .amount { justify-self: stretch; }
+.ipgrid label.field select { width: 100%; }

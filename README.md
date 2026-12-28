@@ -21,12 +21,14 @@ and keeps its history from there.
 - **Web server:** HTTP API with sign-in (admin password, API keys, engineering area),
   WebSocket, the maintenance, setup and login pages with their translations and the shared
   design of the brand repository.
+- **Web UI:** the frame for the pages of a device: header with the menu and the switch between
+  Simple and Pro, messages, dialogs, languages, live data ([Web UI](#web-ui)).
 - **Updates over the network:** upload, release manifest with stable and beta channel,
   rollback when a new image does not become reachable.
 - **MQTT** with TLS, settings, RAM log, event hook, status LED, button, supply voltage.
 
-Everything a device does on its own (its hardware, its API, its web UI) stays in the device
-repository.
+Everything a device does on its own (its hardware, its API, its pages of the web UI) stays in the
+device repository.
 
 ## Use in a device
 
@@ -48,7 +50,7 @@ The device provides:
 | `CONFIG_LGAL_LED_ACTIVE_NAME` (e.g. `dosing`): API name of the LED state while the device is at work, `active` by default | `sdkconfig.defaults` |
 | `CONFIG_LGAL_OTA_SOURCE`, `CONFIG_LGAL_OTA_SOURCE_BETA`: release manifests | `sdkconfig.defaults` |
 | `LGAL_BOARD_ID`, `LGAL_BOARD_MODEL`: compile definitions of the board | project `CMakeLists.txt` |
-| `CONFIG_LGAL_WEB_UI_DIR` (e.g. `components/webui/www`): folder of its web UI, whose `index.html` becomes the start page; without one that is the maintenance page | `sdkconfig.defaults` |
+| `CONFIG_LGAL_WEB_UI_DIR` (e.g. `components/webui/www`): folder of its [web UI](#web-ui); without one the start page is the maintenance page | `sdkconfig.defaults` |
 | The [brand repository](https://github.com/ssiergl/lgal-brand) as submodule `brand/` (or `LGAL_BRAND_DIR`) | device repository |
 | Hooks: OTA guard and lock, links and info of the maintenance page, its own texts (`sysapi::add_i18n`) | application code |
 
@@ -57,6 +59,49 @@ are in `lgal/base_pins.h`, the device names those of its own parts. ESP-IDF 6.1 
 managed components are listed in `idf_component.yml`. A minimal device with all of it is
 `tests/firmware/`: its `sdkconfig.defaults` lists the ESP-IDF options the core needs, its
 `main.cpp` starts every module and sets each hook.
+
+## Web UI
+
+The web UI runs in the browser without a build step: JavaScript modules with
+[Preact](https://preactjs.com) and [htm](https://github.com/developit/htm). `www/index.html` and
+`www/ui/` are the same for every device, the folder named in `CONFIG_LGAL_WEB_UI_DIR` holds what the
+device adds:
+
+| File of the device | What |
+|---|---|
+| `app.js` | starts the web UI with the pages of the device |
+| `style.css` | its styles, after those of the core |
+| `lang/<code>.json` | the translations of its texts |
+| any other | its modules, served under `/ui/` |
+
+`app.js` hands the pages to the frame, `lib/device.js` lists all that a device can set. A module of
+the core is imported as `lgal/…`:
+
+```js
+import { startApp } from 'lgal/app.js';
+import { html } from 'lgal/lib/html.js';
+import { add, t } from 'lgal/lib/i18n.js';
+
+add({ en: { 'nav.history': 'History', 'tank.title': 'Tank {n}' } });
+
+startApp({
+  name: 'LGAL Example',  // in the header until the device has a name
+  pages: {
+    home: { icon: 'M4 4h16v16H4z', view: () => html`<h1>${t('tank.title', { n: 1 })}</h1>` },
+    history: { icon: 'M4 20h16', view: () => html`<h1>${t('nav.history')}</h1>` },
+  },
+});
+```
+
+- **Texts:** English stands in the code, the other languages in `lang/<code>.json` with the same
+  keys. A device replaces a text of the core by adding one with the same key, for example to say in
+  a message what it stops doing.
+- **Data:** `lib/store.js` holds what several pages show and loads it again on its own; the device
+  adds its data with `addData()` and takes the live values from `onLive()` of `lib/api.js`.
+- **Addresses** are relative (`api/v1/…`, `ui/…`), so the web UI also works behind a proxy path, as
+  in Home Assistant.
+
+`tests/firmware/www/` is the smallest web UI.
 
 ## Tools
 
@@ -73,6 +118,7 @@ between devices they read from its files: `CMakeLists.txt`, `sdkconfig.defaults`
 | `release_notes.py`, `channel_manifest.py` | the text of a GitHub release from `CHANGELOG.md` and the commits, the manifest of the beta channel |
 | `check_image_size.py` | fails when an image fills its OTA slot beyond a limit |
 | `pack_web.py` | packs files of the web pages for the firmware, the build calls it |
+| `check_translations.py` | compares the translations of the web UI with the English texts, those of the core and of the device |
 | `third_party_notices.py` | writes `THIRD-PARTY-NOTICES.txt` from the license files of all parts of the firmware |
 
 ## Tests
@@ -81,13 +127,14 @@ between devices they read from its files: `CMakeLists.txt`, `sdkconfig.defaults`
 |---|---|
 | Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, time zones, clock module, supply voltage, random source | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
 | Fuzzer of the parsers that see input from outside the device | `tests/fuzz/run.sh [rounds] [seed]` |
-| Static analysis | `tests/lint/cppcheck.sh` |
+| Static analysis | `tests/lint/cppcheck.sh`, for the web UI ESLint (`tests/lint/eslint.config.js`) and `python3 tools/check_translations.py` |
 | The tools, against a made-up device repository | `python3 -m pytest tests/tools` |
 | Build check of the minimal device (the folder of the core must be named `lgal_core`) | `idf.py -C tests/firmware -DLGAL_BRAND_DIR=<lgal-brand checkout> build` |
 
 The CI runs all of it on each push and pull request, every job in Debian
 (`.github/workflows/ci.yml`). For the devices: their fuzzer builds on the engine in
-`tests/fuzz/fuzz.h`, their CI installs ESP-IDF with `.github/actions/esp-idf`.
+`tests/fuzz/fuzz.h`, their CI installs ESP-IDF with `.github/actions/esp-idf` and checks their web
+UI with the ESLint rules of the core.
 
 ## License
 

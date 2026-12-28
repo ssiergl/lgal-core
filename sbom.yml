@@ -5,3 +5,8 @@
 supplier: 'Organization: LG Aquatic Life'
 license: GPL-3.0-or-later
 copyright: 2026 Lars Greiss / LG Aquatic Life
+# The vendored libraries in www/ui/vendor/ (see the README there) share one directory, so they are
+# listed as packages of their own here; only a device with a web UI has them in its image.
+virtpackages:
+  - www/ui/vendor/sbom_preact.yml
+  - www/ui/vendor/sbom_htm.yml

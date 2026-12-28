@@ -89,7 +89,8 @@ idf_component_register(
 )
 
 # Files of the web pages (lgal/webfiles.h), packed into one block: the shared design and the icons,
-# for a device with a web UI (CONFIG_LGAL_WEB_UI_DIR) also its files and the license texts it shows
+# for a device with a web UI (CONFIG_LGAL_WEB_UI_DIR) also the start page and the shared modules
+# (www/ui, served as core/), its own files and the license texts it shows
 idf_build_get_property(python PYTHON)
 idf_build_get_property(project_dir PROJECT_DIR)
 set(pack "${COMPONENT_DIR}/tools/pack_web.py")
@@ -106,15 +107,20 @@ if(CONFIG_LGAL_WEB_UI_DIR)
     get_filename_component(web_ui "${CONFIG_LGAL_WEB_UI_DIR}" ABSOLUTE BASE_DIR "${project_dir}")
     set(gpl "${COMPONENT_DIR}/LICENSE")
     set(notices "${project_dir}/THIRD-PARTY-NOTICES.txt")
-    if(NOT EXISTS "${web_ui}/index.html")
-        message(FATAL_ERROR "CONFIG_LGAL_WEB_UI_DIR: there is no ${web_ui}/index.html")
-    endif()
+    foreach(file app.js style.css)
+        if(NOT EXISTS "${web_ui}/${file}")
+            message(FATAL_ERROR "CONFIG_LGAL_WEB_UI_DIR: there is no ${web_ui}/${file}")
+        endif()
+    endforeach()
     if(NOT EXISTS "${notices}")
         message(FATAL_ERROR "${notices} is missing: write it with tools/third_party_notices.py")
     endif()
-    file(GLOB_RECURSE web_ui_files CONFIGURE_DEPENDS "${web_ui}/*")
-    list(APPEND web_files "licenses/gpl-3.0.txt=${gpl}" "licenses/third-party.txt=${notices}" "./=${web_ui}")
-    list(APPEND web_sources "${gpl}" "${notices}" ${web_ui_files})
+    set(index "${COMPONENT_DIR}/www/index.html")
+    set(web_core "${COMPONENT_DIR}/www/ui")
+    file(GLOB_RECURSE web_ui_files CONFIGURE_DEPENDS "${web_core}/*" "${web_ui}/*")
+    list(APPEND web_files "index.html=${index}" "core/=${web_core}" "licenses/gpl-3.0.txt=${gpl}"
+                          "licenses/third-party.txt=${notices}" "./=${web_ui}")
+    list(APPEND web_sources "${index}" "${gpl}" "${notices}" ${web_ui_files})
 endif()
 set(web_bin "${CMAKE_CURRENT_BINARY_DIR}/web_files.bin")
 # the list changes when a file is removed, which no time stamp shows

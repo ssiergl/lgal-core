@@ -1,9 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Host tests, a short fuzz run, cppcheck, the tests of the Python tools and the build check of a
-# minimal firmware with the core alone on each push to main and each pull request. GitHub only
-# offers Ubuntu runners; every job runs in Debian, ESP-IDF too (.github/actions/esp-idf).
+# Host tests, a short fuzz run, cppcheck, the checks of the web UI, the tests of the Python tools and
+# the build check of a minimal firmware with the core alone on each push to main and each pull
+# request. GitHub only offers Ubuntu runners; every job runs in Debian, ESP-IDF too
+# (.github/actions/esp-idf).
 name: CI
 on:
   push:
@@ -38,6 +39,22 @@ jobs:
       - uses: actions/checkout@v7
       - name: cppcheck
         run: sh tests/lint/cppcheck.sh
+  web-ui:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install Node.js
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            ca-certificates git python3 nodejs npm
+      - uses: actions/checkout@v7
+      - name: Translations
+        run: python3 tools/check_translations.py
+      - name: ESLint
+        run: |
+          npm ci --prefix tests/lint --ignore-scripts --no-audit --no-fund
+          tests/lint/node_modules/.bin/eslint -c tests/lint/eslint.config.js www/ui tests/firmware/www
   tools:
     runs-on: ubuntu-24.04
     container: debian:trixie

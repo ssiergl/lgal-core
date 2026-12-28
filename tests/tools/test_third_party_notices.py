@@ -35,6 +35,11 @@ def tree(repo, tmp_path, monkeypatch):
     return repo
 
 
+def add_web_ui(repo):
+    with open(repo / "sdkconfig.defaults", "a") as f:
+        f.write('CONFIG_LGAL_WEB_UI_DIR="www"\n')
+
+
 def test_lists_what_the_device_has(tree):
     notices.main()
     text = (tree / "THIRD-PARTY-NOTICES.txt").read_text()
@@ -51,22 +56,31 @@ def test_optional_parts(tree):
         "managed_components/joltwallet__littlefs/idf_component.yml": "version: 1.20.0\n",
         "managed_components/joltwallet__littlefs/LICENSE": "littlefs port MIT text\n",
         "managed_components/joltwallet__littlefs/src/littlefs/LICENSE.md": "littlefs BSD text\n",
-        "components/webui/www/vendor/README.md": "| File | Package | Source |\n|---|---|---|\n"
-                                                 "| preact.mjs | preact 11.3.0 | dist/preact.mjs |\n",
-        "components/webui/www/vendor/LICENSE-preact": "Preact MIT text\n",
     })
     notices.main()
     text = (tree / "THIRD-PARTY-NOTICES.txt").read_text()
-    for present in ("- joltwallet/littlefs (ESP-IDF port) 1.20.0\n", "littlefs port MIT text", "littlefs BSD text",
-                    "- Preact and preact/hooks (web UI) 11.3.0\n", "Preact MIT text"):
+    for present in ("- joltwallet/littlefs (ESP-IDF port) 1.20.0\n", "littlefs port MIT text", "littlefs BSD text"):
         assert present in text
+
+
+def test_web_ui(tree):
+    """A device with a web UI has the libraries of the core in its image"""
+    add_web_ui(tree)
+    notices.main()
+    text = (tree / "THIRD-PARTY-NOTICES.txt").read_text()
+    versions = notices.vendored()
+    assert sorted(versions) == ["htm", "preact"]
+    assert f"- Preact and preact/hooks (web UI) {versions['preact']}\n" in text
+    assert f"- htm (web UI) {versions['htm']}\n" in text
+    assert "Copyright (c) 2015-present Jason Miller" in text
 
 
 @pytest.mark.parametrize("name,content", [
     ("managed_components/acme__widget/idf_component.yml", "version: 1.0.0\n"),
-    ("components/webui/www/vendor/README.md", "| widget.mjs | acme-widget 1.0.0 | dist/widget.mjs |\n"),
+    ("www/vendor/README.md", "| widget.mjs | acme-widget 1.0.0 | dist/widget.mjs |\n"),
 ])
 def test_unknown_part_stops(tree, name, content):
+    add_web_ui(tree)
     write(tree, {name: content})
     with pytest.raises(SystemExit, match="acme"):
         notices.main()

@@ -7,7 +7,8 @@ components/lgal_core, or the folder in LGAL_DEVICE_ROOT.
 
 What differs from device to device is read from its own files, so that no tool has to know a
 device: the name of the firmware image from project() in CMakeLists.txt, the device type of the
-host name from CONFIG_LGAL_DEVICE_TYPE in sdkconfig.defaults.
+host name from CONFIG_LGAL_DEVICE_TYPE and the folder of the web UI from CONFIG_LGAL_WEB_UI_DIR in
+sdkconfig.defaults.
 
 Usage: device.py root|project|type     (for shell scripts)
 """
@@ -52,6 +53,15 @@ def name() -> str:
 def device_type() -> str:
     """Device type in host names and MQTT topics: "doser"."""
     return _read("sdkconfig.defaults", r'^CONFIG_LGAL_DEVICE_TYPE="([^"]+)"')
+
+
+def web_ui() -> pathlib.Path | None:
+    """Folder of the web UI of the device, None for one without (and for a core on its own)."""
+    path = ROOT / "sdkconfig.defaults"
+    if not path.is_file():
+        return None
+    m = re.search(r'^CONFIG_LGAL_WEB_UI_DIR="([^"]+)"', path.read_text(encoding="utf-8"), re.M)
+    return ROOT / m[1] if m else None
 
 
 if __name__ == "__main__":
