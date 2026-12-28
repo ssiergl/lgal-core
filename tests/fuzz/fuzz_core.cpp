@@ -3,9 +3,9 @@
 
 // Mutation fuzzer for the parsers of the core that see input from outside the device: the
 // JSON reader, network and MQTT settings, Cookie/Authorization headers, the WebSocket Origin
-// check, query parameters, names and host names, the OTA manifest from the update server, the
-// board ID of an uploaded image and DNS packets in the setup access point (tests/fuzz/run.sh,
-// engine in fuzz.h).
+// check, query parameters, names and host names, time zone rules, the OTA manifest from the
+// update server, the board ID of an uploaded image and DNS packets in the setup access point
+// (tests/fuzz/run.sh, engine in fuzz.h).
 //
 //   fuzz_core [rounds per target] [seed]
 #include <cstring>
@@ -23,6 +23,7 @@
 #include "lgal/net_config.h"
 #include "lgal/ota_image.h"
 #include "lgal/ota_manifest.h"
+#include "lgal/posix_tz.h"
 #include "lgal/query.h"
 #include "lgal/ws_core.h"
 
@@ -124,6 +125,17 @@ void t_strings(const Bytes& b) {
     lgal::query::describe_range(c, 1000, n, n, tiny, sizeof(tiny));
 }
 
+// A rule that is accepted can be evaluated at any time a clock may show
+void t_tz(const Bytes& b) {
+    lgal::tz::Zone z;
+    if (!lgal::tz::parse(cstr(b).c_str(), &z)) return;
+    for (const int64_t utc : {int64_t{0}, int64_t{1793968215}, int64_t{4102444799}}) {
+        const int32_t off = lgal::tz::offset_at(z, utc);
+        if (off < -93599 || off > 93599) std::abort();  // 24:59:59 at most, plus the hour of a DST zone without offset
+        lgal::tz::to_utc(z, lgal::tz::to_local(z, utc));
+    }
+}
+
 void t_manifest(const Bytes& b) {
     lgal::ota::Release r;
     const char* url = "https://example.invalid/releases/latest/download/manifest.json";
@@ -182,6 +194,11 @@ std::vector<Bytes> string_seeds() {
             bytes("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n")};
 }
 
+std::vector<Bytes> tz_seeds() {
+    return {bytes("CET-1CEST,M3.5.0,M10.5.0/3"), bytes("EST5EDT"), bytes("<+0330>-3:30"),
+            bytes("<+1030>-10:30<+11>-11,J274/-2:30,90/25")};
+}
+
 std::vector<Bytes> dns_seeds() {
     // standard query "connectivitycheck.gstatic.com" A/IN, plus AAAA with EDNS
     const uint8_t a[] = {0x12, 0x34, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0, 17, 'c', 'o', 'n', 'n', 'e', 'c', 't', 'i', 'v',
@@ -200,6 +217,7 @@ int main(int argc, char** argv) {
                    {"json", t_json, json_seeds(), false},
                    {"config", t_config, json_seeds(), true},
                    {"strings", t_strings, string_seeds(), false},
+                   {"tz", t_tz, tz_seeds(), false},
                    {"manifest", t_manifest, manifest_seeds(), true},
                    {"dns", t_dns, dns_seeds(), false},
                });

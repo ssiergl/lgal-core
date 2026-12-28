@@ -15,6 +15,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "lgal/posix_tz.h"
 #include "nvs.h"
 
 namespace lgal::timesync {
@@ -199,7 +200,8 @@ bool timezone_valid(const char* tz) {
     if (!tz || !tz[0] || std::strlen(tz) > size_t(kMaxTz)) return false;
     for (const char* p = tz; *p; ++p)
         if (*p < 0x21 || *p > 0x7e) return false;  // printable ASCII, no spaces
-    return s_tz_valid ? s_tz_valid(tz) : true;
+    lgal::tz::Zone zone;
+    return lgal::tz::parse(tz, &zone) && (!s_tz_valid || s_tz_valid(tz));
 }
 
 bool ntp_server_valid(const char* host) {

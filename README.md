@@ -57,7 +57,7 @@ components are listed in `idf_component.yml`. A minimal device with all of it is
 
 | What | Run |
 |---|---|
-| Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, random source | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
+| Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, time zones, random source | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
 | Fuzzer of the parsers that see input from outside the device | `tests/fuzz/run.sh [rounds] [seed]` |
 | Static analysis | `tests/lint/cppcheck.sh` |
 | Build check of the minimal device (the folder of the core must be named `lgal_core`) | `idf.py -C tests/firmware -DLGAL_BRAND_DIR=<lgal-brand checkout> build` |

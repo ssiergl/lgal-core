@@ -46,6 +46,7 @@ idf_component_register(
         "src/setup.cpp"
         "src/ws_core.cpp"
         "src/ws.cpp"
+        "src/posix_tz.cpp"
         "src/timesync.cpp"
     INCLUDE_DIRS "include"
     EMBED_TXTFILES "www/recovery.html" "www/i18n.js" "${flags_js}" "www/login.html" "www/setup.html"

@@ -39,9 +39,10 @@ struct Status {
 };
 
 // Time zone and NTP server come from NVS ("lgal": "tz", "ntp"); the given
-// values are the defaults until they are set. tz_valid checks POSIX TZ
-// strings (the application provides the parser).
-void init(const RtcHooks& rtc, const char* default_tz, const char* default_ntp, bool (*tz_valid)(const char*));
+// values are the defaults until they are set. A time zone must be a POSIX TZ
+// rule that lgal/posix_tz.h can read; tz_valid may refuse more.
+void init(const RtcHooks& rtc, const char* default_tz, const char* default_ntp,
+          bool (*tz_valid)(const char*) = nullptr);
 Status status();
 const char* source_str(Source s);
 

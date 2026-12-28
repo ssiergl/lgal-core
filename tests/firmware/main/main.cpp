@@ -103,7 +103,7 @@ extern "C" void app_main(void) {
     lgal::timesync::RtcHooks rtc;  // no RTC on this board
     rtc.read = [](int64_t*) { return false; };
     rtc.write = [](int64_t, bool) { return false; };
-    lgal::timesync::init(rtc, CONFIG_LGAL_TIMEZONE, CONFIG_LGAL_NTP_SERVER, [](const char* tz) { return tz[0] != 0; });
+    lgal::timesync::init(rtc, CONFIG_LGAL_TIMEZONE, CONFIG_LGAL_NTP_SERVER);
     lgal::mqtt::set_handlers(on_connect, on_data);
     if (lgal::mqtt::init() != ESP_OK) ESP_LOGE(TAG, "MQTT not available");
     if (!lgal::settings::setup_completed()) lgal::net::start_setup_ap(false);

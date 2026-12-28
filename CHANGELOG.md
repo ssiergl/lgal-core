@@ -8,6 +8,20 @@ All notable changes to LGAL Core. The format follows
 [Semantic Versioning](https://semver.org/). The current version is in `idf_component.yml`, and
 every version has a tag `v<version>`.
 
+## Unreleased
+
+### Added
+
+- `posix_tz.h` evaluates a POSIX time zone rule without the C library: the offset at an instant and
+  a local time as UTC, also for the hour that is skipped or repeated when the clocks change.
+  `civil_time.h` converts between a calendar date and Unix time. Both come from the LGAL Doser and
+  are host tested, the rules are fuzzed.
+
+### Changed
+
+- The core checks a time zone itself, so `timesync::init()` needs no `tz_valid` any more. Without
+  that argument it used to take any printable text.
+
 ## 3.0.0 – 2026-12-24
 
 ### Added
