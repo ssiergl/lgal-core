@@ -12,8 +12,8 @@
 #                                    devices look the image up there
 #   LICENSE, THIRD-PARTY-NOTICES.txt
 #
-#   tools/release.sh                 all of boards/*.cmake and variants/*.defaults, version from
-#                                    version.txt
+#   tools/release.sh                 all of boards/*.cmake and variants/*.defaults, the smallest
+#                                    flash first, version from version.txt
 #   BOARDS="d5v1" VARIANTS="N16R8" tools/release.sh   only some
 #   NOTES=https://…/releases/tag/v0.2.0 tools/release.sh
 #
@@ -25,7 +25,7 @@ TOOLS="$(dirname "$(readlink -f "$0")")"
 PROJECT="$(python3 "$TOOLS/device.py" project)"
 cd "$(python3 "$TOOLS/device.py" root)"
 BOARDS="${BOARDS:-$(for f in boards/*.cmake; do basename "$f" .cmake; done)}"
-VARIANTS="${VARIANTS:-$(for f in variants/*.defaults; do basename "$f" .defaults; done)}"
+VARIANTS="${VARIANTS:-$(for f in variants/*.defaults; do basename "$f" .defaults; done | sort -V)}"
 VERSION="$(tr -d ' \n' < version.txt)"
 rm -rf dist
 mkdir dist

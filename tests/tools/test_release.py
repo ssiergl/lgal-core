@@ -28,7 +28,7 @@ else:
 @pytest.fixture
 def device_repo(repo, tmp_path, monkeypatch):
     for name in ("boards/t1v1.cmake", "boards/t2v1.cmake", "variants/N8R8.defaults", "variants/N16R8.defaults",
-                 "LICENSE", "THIRD-PARTY-NOTICES.txt"):
+                 "variants/N32R8.defaults", "LICENSE", "THIRD-PARTY-NOTICES.txt"):
         (repo / name).parent.mkdir(exist_ok=True)
         (repo / name).write_text("x\n")
     (repo / "version.txt").write_text("0.2.0\n")
@@ -53,8 +53,8 @@ def test_all_boards_and_variants(device_repo):
     dist = device_repo / "dist"
     doc = json.loads((dist / "manifest.json").read_text())
     assert doc["version"] == "0.2.0" and doc["notes"] == "https://example.com/v0.2.0"
-    builds = {(b["board"], b["variant"]) for b in doc["builds"]}
-    assert builds == {(b, v) for b in ("t1v1", "t2v1") for v in ("N8R8", "N16R8")}
+    builds = [(b["board"], b["variant"]) for b in doc["builds"]]
+    assert builds == [(b, v) for b in ("t1v1", "t2v1") for v in ("N8R8", "N16R8", "N32R8")]
     for board, variant in builds:
         name = f"lgal_test-0.2.0-{board}-{variant}"
         assert (dist / f"{name}.bin").read_text() == f"{board} {variant}"
