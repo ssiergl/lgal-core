@@ -52,6 +52,14 @@ every version has a tag `v<version>`.
   address, which the client chooses: they could look like an address in the setup Wi-Fi. The wait
   after failed sign-ins goes by the whole address.
 
+### Fixed
+
+- Opening a device by its `.local` name took 5 seconds in programs that ask for an IPv4 and an IPv6
+  address, e.g. Chrome, curl and Python on a Mac: mDNS left the second question open. LAN and Wi-Fi
+  now also have a link-local IPv6 address (`fe80::…`), so it is answered at once. Such an address is
+  valid in the own network only. There is no global one: the device cannot be reached from the
+  internet that way.
+
 ## 3.0.0 – 2026-12-24
 
 ### Added

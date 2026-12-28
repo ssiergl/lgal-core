@@ -9,7 +9,9 @@
 // runs is decided by netcfg::Policy: in "auto" the Wi-Fi client starts after
 // the LAN has been down for 30 s and stops as soon as the LAN is back.
 // Each interface uses DHCP or a static configuration; the DNS servers follow
-// the active interface.
+// the active interface. LAN and Wi-Fi client also get a link-local IPv6
+// address, so that the .local name answers for both kinds of address; there
+// is no global one, and the setup AP has IPv4 only.
 
 #include <cstdint>
 
