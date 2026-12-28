@@ -18,6 +18,14 @@ menu "LG Aquatic Life Core"
             Set by the device in its sdkconfig.defaults (e.g. "LG Aquatic Life Doser").
             The mDNS service shows it as long as the admin has not named the device.
 
+    config LGAL_WEB_UI_DIR
+        string "Folder of the device's web UI"
+        default ""
+        help
+            Set by a device with a web UI in its sdkconfig.defaults: the folder of its
+            pages in the device repository (e.g. "components/webui/www"). lgal/webfiles.h
+            serves them. Empty = no web UI, "/" shows the maintenance page.
+
     config LGAL_LED_ACTIVE_NAME
         string "API name of the LED state of the device at work"
         default "active"

@@ -34,5 +34,6 @@ CONFIG_HTTPD_MAX_URI_LEN=256
 # the core's own options (Kconfig); the device type must not be empty
 CONFIG_LGAL_DEVICE_TYPE="test"
 CONFIG_LGAL_PRODUCT_NAME="LG Aquatic Life Test"
+CONFIG_LGAL_WEB_UI_DIR="www"
 CONFIG_LGAL_OTA_SOURCE="https://example.invalid/releases/latest/download/manifest.json"
 CONFIG_LGAL_OTA_SOURCE_BETA="https://example.invalid/releases/download/channel-beta/manifest.json"

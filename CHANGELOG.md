@@ -28,10 +28,11 @@ every version has a tag `v<version>`.
   button and supply sense.
 - `device::board_rev()` and `board_version()`: the revision of the circuit board, stored in the
   factory partition, 1.0 when none is there.
-- `webfiles.h` serves the shared design of the pages from the brand repository under `/ui/`: style
-  sheet, logo and background reef. So far each device had to bring them with its web UI, without
-  them the sign-in and setup pages had no style. The Doser goes on serving `/ui/` itself: a device
-  that does not call it has none of the files in its image. `tools/pack_web.py` packs them.
+- `webfiles.h` serves the files of the web pages, which `tools/pack_web.py` packs when building:
+  the shared design from the brand repository (style sheet, logo, background reef) and the icons.
+  So far each device had to bring them with its web UI, without them the sign-in and setup pages
+  had no style. A device with a web UI names its folder in `CONFIG_LGAL_WEB_UI_DIR`: its page
+  becomes the start page, and its files are served together with the license texts.
 - `tools/provision.py` writes the device secret and the board revision of a new device and prints
   its label, `ap_password.py` computes the label again, `ota_upload.py` installs a build over the
   network. They come from the Doser and now read the name of the firmware and the device type from

@@ -14,7 +14,11 @@ Every file is gzip-compressed (deterministic: no name, no time) and served as it
 
 The path has no leading "/", the etag is part of the SHA-256 of the file, in quotes.
 
-Usage: pack_web.py <output file> <path>=<file> ...
+Usage: pack_web.py <output file> <path>=<file> ... <path>/=<folder> ...
+
+<path>/=<folder> takes all files of the folder below that path, ./=<folder> at the top. Files of
+other types than those of the pages (a README, a license) stay out of it. A file named later
+replaces one with the same path.
 """
 import gzip
 import hashlib
@@ -26,8 +30,13 @@ import sys
 
 MIME = {
     ".css": "text/css; charset=utf-8",
+    ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
+    ".json": "application/json",
+    ".mjs": "text/javascript; charset=utf-8",
+    ".png": "image/png",
     ".svg": "image/svg+xml",
+    ".txt": "text/plain; charset=utf-8",
 }
 
 
@@ -56,14 +65,28 @@ def pack(files):
     return b"LGWF" + struct.pack("<HH", 1, len(files)) + table + b"".join(blobs)
 
 
+def collect(args):
+    """[(path, content)] of the arguments <path>=<file> and <path>/=<folder>"""
+    files = {}
+    for arg in args:
+        path, name = arg.split("=", 1)
+        source = pathlib.Path(name)
+        if not path.endswith("/"):
+            files[path] = source
+            continue
+        if not source.is_dir():
+            raise SystemExit(f"{name}: no such folder")
+        for f in sorted(source.rglob("*")):
+            if f.is_file() and f.suffix in MIME:
+                files[str(pathlib.PurePosixPath(path) / f.relative_to(source).as_posix())] = f
+    return [(path, source.read_bytes()) for path, source in files.items()]
+
+
 def main():
     if len(sys.argv) < 3 or not all("=" in a for a in sys.argv[2:]):
         raise SystemExit(__doc__)
     out = pathlib.Path(sys.argv[1])
-    files = []
-    for arg in sys.argv[2:]:
-        path, name = arg.split("=", 1)
-        files.append((path, pathlib.Path(name).read_bytes()))
+    files = collect(sys.argv[2:])
     data = pack(files)
     tmp = out.with_name(out.name + ".tmp")
     tmp.write_bytes(data)

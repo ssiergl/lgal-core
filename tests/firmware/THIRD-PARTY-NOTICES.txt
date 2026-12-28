@@ -1,0 +1,5 @@
+SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Build check of LGAL Core, not a published firmware. A device has the list of its parts here, written
+by tools/third_party_notices.py.

@@ -135,11 +135,11 @@ extern "C" void app_main(void) {
     lgal::mqtt::register_handlers(server);
     lgal::captive::register_handlers(server);
     lgal::setup::register_handlers(server);
+    lgal::sysapi::set_home_page(home_page);  // without a web UI; www/ replaces it in the next line
     lgal::webfiles::register_handlers(server);
     lgal::ws::set_status_writer(write_status);
     lgal::ws::on_message("ping", on_ping);
     lgal::ws::register_handlers(server);
-    lgal::sysapi::set_home_page(home_page);
     lgal::http::route(server, "/api/v1/sample", HTTP_GET, get_sample);
     lgal::sysapi::add_link("setup", "Setup wizard", "/setup");
     lgal::sysapi::add_info([](lgal::Json& j) { j.kv("board_rev", lgal::device::board_version()); });

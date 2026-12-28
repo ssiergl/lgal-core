@@ -88,20 +88,43 @@ idf_component_register(
         lwip
 )
 
-# Files of the pages under /ui/ (lgal/webfiles.h), packed into one block
+# Files of the web pages (lgal/webfiles.h), packed into one block: the shared design and the icons,
+# for a device with a web UI (CONFIG_LGAL_WEB_UI_DIR) also its files and the license texts it shows
 idf_build_get_property(python PYTHON)
+idf_build_get_property(project_dir PROJECT_DIR)
 set(pack "${COMPONENT_DIR}/tools/pack_web.py")
 get_filename_component(brand "${LGAL_BRAND_DIR}" ABSOLUTE BASE_DIR "${COMPONENT_DIR}")
 set(css "${brand}/web/lgal.css")
 set(reef "${brand}/web/reef.js")
 set(logo "${brand}/logo/lgal-plaque.svg")
-set(design "${CMAKE_CURRENT_BINARY_DIR}/web_design.bin")
+set(icon "${COMPONENT_DIR}/www/icon.svg")
+set(touch_icon "${COMPONENT_DIR}/www/apple-touch-icon.png")
+set(web_files "lgal.css=${css}" "lib/reef.js=${reef}" "logo.svg=${logo}" "icon.svg=${icon}"
+              "apple-touch-icon.png=${touch_icon}")
+set(web_sources "${css}" "${reef}" "${logo}" "${icon}" "${touch_icon}")
+if(CONFIG_LGAL_WEB_UI_DIR)
+    get_filename_component(web_ui "${CONFIG_LGAL_WEB_UI_DIR}" ABSOLUTE BASE_DIR "${project_dir}")
+    set(gpl "${COMPONENT_DIR}/LICENSE")
+    set(notices "${project_dir}/THIRD-PARTY-NOTICES.txt")
+    if(NOT EXISTS "${web_ui}/index.html")
+        message(FATAL_ERROR "CONFIG_LGAL_WEB_UI_DIR: there is no ${web_ui}/index.html")
+    endif()
+    if(NOT EXISTS "${notices}")
+        message(FATAL_ERROR "${notices} is missing: write it with tools/third_party_notices.py")
+    endif()
+    file(GLOB_RECURSE web_ui_files CONFIGURE_DEPENDS "${web_ui}/*")
+    list(APPEND web_files "licenses/gpl-3.0.txt=${gpl}" "licenses/third-party.txt=${notices}" "./=${web_ui}")
+    list(APPEND web_sources "${gpl}" "${notices}" ${web_ui_files})
+endif()
+set(web_bin "${CMAKE_CURRENT_BINARY_DIR}/web_files.bin")
+# the list changes when a file is removed, which no time stamp shows
+file(GENERATE OUTPUT "${web_bin}.txt" CONTENT "${web_sources}")
 add_custom_command(
-    OUTPUT "${design}"
-    COMMAND "${python}" "${pack}" "${design}" "lgal.css=${css}" "lib/reef.js=${reef}" "logo.svg=${logo}"
-    DEPENDS "${pack}" "${css}" "${reef}" "${logo}"
+    OUTPUT "${web_bin}"
+    COMMAND "${python}" "${pack}" "${web_bin}" ${web_files}
+    DEPENDS "${pack}" "${web_bin}.txt" ${web_sources}
     VERBATIM)
-target_add_binary_data(${COMPONENT_LIB} "${design}" BINARY)
+target_add_binary_data(${COMPONENT_LIB} "${web_bin}" BINARY)
 
 # Board descriptor in the image (lgal/ota_image.h): keep it although nothing
 # references it

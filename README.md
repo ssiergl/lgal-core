@@ -48,8 +48,9 @@ The device provides:
 | `CONFIG_LGAL_LED_ACTIVE_NAME` (e.g. `dosing`): API name of the LED state while the device is at work, `active` by default | `sdkconfig.defaults` |
 | `CONFIG_LGAL_OTA_SOURCE`, `CONFIG_LGAL_OTA_SOURCE_BETA`: release manifests | `sdkconfig.defaults` |
 | `LGAL_BOARD_ID`, `LGAL_BOARD_MODEL`: compile definitions of the board | project `CMakeLists.txt` |
+| `CONFIG_LGAL_WEB_UI_DIR` (e.g. `components/webui/www`): folder of its web UI, whose `index.html` becomes the start page; without one that is the maintenance page | `sdkconfig.defaults` |
 | The [brand repository](https://github.com/ssiergl/lgal-brand) as submodule `brand/` (or `LGAL_BRAND_DIR`) | device repository |
-| Hooks: OTA guard and lock, home page, links and info of the maintenance page, its own texts (`sysapi::add_i18n`) | application code |
+| Hooks: OTA guard and lock, links and info of the maintenance page, its own texts (`sysapi::add_i18n`) | application code |
 
 The headers in `include/lgal/` describe each module. The pins that all boards of the series share
 are in `lgal/base_pins.h`, the device names those of its own parts. ESP-IDF 6.1 or newer; the

@@ -62,6 +62,33 @@ def test_command(tmp_path):
     assert [p.name for p in tmp_path.iterdir() if p.name.endswith(".tmp")] == []
 
 
+def test_folder(tmp_path):
+    for name in ("app.js", "lang/de.json", "vendor/preact.mjs", "vendor/README.md", "vendor/LICENSE-preact", ".DS_Store"):
+        (tmp_path / "www" / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "www" / name).write_text(name)
+    (tmp_path / "logo.svg").write_bytes(LOGO)
+    files = pack_web.collect([f"logo.svg={tmp_path / 'logo.svg'}", f"./={tmp_path / 'www'}", f"core/={tmp_path / 'www'}"])
+    # a README, a license or a file of the system is not part of the pages
+    names = ["app.js", "lang/de.json", "vendor/preact.mjs"]
+    assert [path for path, _ in files] == ["logo.svg", *names, *("core/" + n for n in names)]
+    assert dict(files)["core/lang/de.json"] == b"lang/de.json"
+    assert [mime for mime, _, _ in read(pack_web.pack(files))[0].values()][1:3] == \
+        ["text/javascript; charset=utf-8", "application/json"]
+
+
+def test_later_file_replaces_an_earlier_one(tmp_path):
+    (tmp_path / "www").mkdir()
+    (tmp_path / "www" / "logo.svg").write_text("<svg id='own'/>")
+    (tmp_path / "logo.svg").write_bytes(LOGO)
+    files = pack_web.collect([f"logo.svg={tmp_path / 'logo.svg'}", f"./={tmp_path / 'www'}"])
+    assert files == [("logo.svg", b"<svg id='own'/>")]
+
+
+def test_missing_folder(tmp_path):
+    with pytest.raises(SystemExit, match="no such folder"):
+        pack_web.collect([f"./={tmp_path / 'nothing'}"])
+
+
 def test_unknown_file_type():
     with pytest.raises(SystemExit, match="font.woff2"):
         pack_web.pack([("font.woff2", b"")])
