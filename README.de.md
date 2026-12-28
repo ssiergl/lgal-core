@@ -15,12 +15,15 @@ ihre Historie von dort mit.
 ## Was sie kann
 
 - **Netz:** Ethernet (W5500) als Hauptverbindung, WLAN als Rückfall, Setup-Zugangspunkt mit
-  Captive Portal, mDNS, Zeit per NTP.
+  Captive Portal, mDNS.
+- **Uhr:** Zeit per NTP, ein DS3231-Modul am I²C-Bus, das sie ohne Netz weiterführt und dessen
+  Gang nachgestellt wird, Zeitzonen mit Sommerzeit.
 - **Webserver:** HTTP-API mit Anmeldung (Admin-Passwort, API-Schlüssel, Engineering-Bereich),
   WebSocket, die Seiten Wartung, Einrichtung und Anmeldung mit ihren Übersetzungen.
 - **Updates über das Netz:** Hochladen, Release-Manifest mit stabilem und Beta-Kanal,
   Rückfall, wenn ein neues Image nicht erreichbar wird.
-- **MQTT** mit TLS, Einstellungen, RAM-Log, Ereignis-Hook, Status-LED und Taster.
+- **MQTT** mit TLS, Einstellungen, RAM-Log, Ereignis-Hook, Status-LED, Taster,
+  Versorgungsspannung.
 
 Alles, was ein Gerät für sich tut (seine Hardware, seine API, seine Weboberfläche), bleibt im
 Geräte-Repository.
@@ -48,18 +51,36 @@ Das Gerät bringt mit:
 | Das [Brand-Repository](https://github.com/ssiergl/lgal-brand) als Submodul `brand/` (oder `LGAL_BRAND_DIR`) | Geräte-Repository |
 | Hooks: OTA-Wächter und -Sperre, Startseite, Links und Infos der Wartungsseite, eigene Texte (`sysapi::add_i18n`) | Anwendungscode |
 
-Die Header in `include/lgal/` beschreiben die einzelnen Module. ESP-IDF 6.1 oder neuer; die
-verwalteten Komponenten stehen in `idf_component.yml`. Ein minimales Gerät, das alles nutzt,
-liegt in `tests/firmware/`: Seine `sdkconfig.defaults` nennt die ESP-IDF-Optionen, die der
-Core braucht, seine `main.cpp` startet jedes Modul und setzt jeden Hook.
+Die Header in `include/lgal/` beschreiben die einzelnen Module. Die Pins, die auf allen Platinen
+der Reihe gleich sind, stehen in `lgal/base_pins.h`, das Gerät nennt nur die seiner eigenen Teile.
+ESP-IDF 6.1 oder neuer; die verwalteten Komponenten stehen in `idf_component.yml`. Ein minimales
+Gerät, das alles nutzt, liegt in `tests/firmware/`: Seine `sdkconfig.defaults` nennt die
+ESP-IDF-Optionen, die der Core braucht, seine `main.cpp` startet jedes Modul und setzt jeden Hook.
+
+## Werkzeuge
+
+Die Werkzeuge in `tools/` arbeiten für das Geräte-Repository, in dem der Core ausgecheckt ist. Was
+sich von Gerät zu Gerät unterscheidet, lesen sie aus dessen Dateien: `CMakeLists.txt`,
+`sdkconfig.defaults`, `version.txt`, `boards/` und `variants/`.
+
+| Werkzeug | Was es macht |
+|---|---|
+| `provision.py` | schreibt nach dem ersten Flashen über USB das Gerätegeheimnis und die Version der Platine in die Werkspartition und gibt die Werte für den Aufkleber aus |
+| `ap_password.py` | berechnet die Werte für den Aufkleber noch einmal aus der MAC-Adresse |
+| `ota_upload.py` | installiert einen Build über das Netz |
+| `release.sh` | baut die Release-Dateien jeder Platine und Modulvariante nach `dist/`, mit dem Update-Manifest (`make_manifest.py`) und der SBOM jedes Builds (`sbom.py`) |
+| `release_notes.py`, `channel_manifest.py` | der Text eines GitHub-Releases aus `CHANGELOG.md` und den Commits, das Manifest des Beta-Kanals |
+| `check_image_size.py` | schlägt fehl, wenn ein Image seinen OTA-Bereich über eine Grenze hinaus füllt |
+| `third_party_notices.py` | schreibt `THIRD-PARTY-NOTICES.txt` aus den Lizenzdateien aller Teile der Firmware |
 
 ## Tests
 
 | Was | Aufruf |
 |---|---|
-| Host-Tests der Teile ohne ESP-IDF-Aufrufe: JSON, Anmeldung, Query-Parameter, Netzwerk- und MQTT-Einstellungen, DNS-Antworten, Namen, WebSocket, OTA-Manifest, Zufallsquelle | `tests/host/run.sh` (`SAN=1`: mit AddressSanitizer und UndefinedBehaviorSanitizer) |
+| Host-Tests der Teile ohne ESP-IDF-Aufrufe: JSON, Anmeldung, Query-Parameter, Netzwerk- und MQTT-Einstellungen, DNS-Antworten, Namen, WebSocket, OTA-Manifest, Zeitzonen, Uhrenmodul, Versorgungsspannung, Zufallsquelle | `tests/host/run.sh` (`SAN=1`: mit AddressSanitizer und UndefinedBehaviorSanitizer) |
 | Fuzzer der Parser, die Eingaben von außerhalb des Geräts sehen | `tests/fuzz/run.sh [Runden] [Seed]` |
 | Statische Analyse | `tests/lint/cppcheck.sh` |
+| Die Werkzeuge, an einem ausgedachten Geräte-Repository | `python3 -m pytest tests/tools` |
 | Build-Prüfung des minimalen Geräts (der Ordner des Core muss `lgal_core` heißen) | `idf.py -C tests/firmware -DLGAL_BRAND_DIR=<Checkout von lgal-brand> build` |
 
 Das CI führt alles bei jedem Push und Pull Request aus, jeden Job unter Debian
