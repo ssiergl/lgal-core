@@ -36,6 +36,16 @@ def test_relative_addresses():
                           page.read_text(encoding="utf-8")) == [], page
 
 
+def test_time_zones_match_the_setup_wizard():
+    """The settings page and the setup wizard offer the same time zones; the page finds the entry of a
+    rule and of the browser's zone, so each stands in the list once"""
+    row = re.compile(r"\['([^']+)',\s*'([^']+)',\s*\[([^\]]*)\]\]")
+    own = row.findall(MODULES["lib/zones.js"])
+    assert len(own) > 25 and own == row.findall((WWW / "setup.html").read_text(encoding="utf-8"))
+    names = [n for _, _, iana in own for n in iana.split(",")]
+    assert len(set(names)) == len(names) and len({rule for _, rule, _ in own}) == len(own)
+
+
 def test_import_map():
     """The start page names the folder of the modules and every vendored library"""
     page = (WWW / "index.html").read_text(encoding="utf-8")

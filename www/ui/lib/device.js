@@ -9,4 +9,10 @@ export const device = {
   // start page. One with an icon (SVG path, 24 x 24) stands in the menu with the text nav.<name>,
   // in this order; for the others nav names the menu entry to mark.
   pages: {},
+  // Component with the cards of the device on the settings page, between sign-in and network; it gets
+  // pro (true in the Pro view)
+  settings: null,
+  // MQTT topics of the device below the base topic, for the list on the settings page; control: those
+  // it listens to when control via MQTT is allowed
+  topics: { state: [], control: [] },
 };

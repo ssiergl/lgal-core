@@ -35,9 +35,10 @@ every version has a tag `v<version>`.
   served together with the license texts.
 - The web UI of the Doser becomes the one of every device: the core has the frame with the header,
   the menu, the switch between Simple and Pro, messages, dialogs, languages and live data, a device
-  hands its pages to `startApp()` and adds its texts and styles. A text of the core that has to say
-  more on a device can be replaced there. `tools/check_translations.py` and the ESLint rules in
-  `tests/lint/` check both parts.
+  hands its pages to `startApp()` and adds its texts and styles. The settings page comes along with
+  everything the core does: appearance, time, status LED, sign-in, network, MQTT, API keys and
+  device name. A text of the core that has to say more on a device can be replaced there.
+  `tools/check_translations.py` and the ESLint rules in `tests/lint/` check both parts.
 - `tools/provision.py` writes the device secret and the board revision of a new device and prints
   its label, `ap_password.py` computes the label again, `ota_upload.py` installs a build over the
   network. They come from the Doser and now read the name of the firmware and the device type from

@@ -12,10 +12,11 @@ import { setMode, usePrefs } from './lib/prefs.js';
 import { useHash } from './lib/route.js';
 import { start, useStore } from './lib/store.js';
 import { DialogHost } from './lib/ui.js';
+import { SettingsView } from './views/settings.js';
 
 addCore({
   en: {
-    'nav.home': 'Overview',
+    'nav.home': 'Overview', 'nav.settings': 'Settings',
     'mode.beginner': 'Simple', 'mode.pro': 'Pro', 'mode.title': 'View',
     'live.on': 'Live', 'live.off': 'Connecting …',
     'notime': 'The device has no valid time.',
@@ -35,7 +36,14 @@ function useRoute() {
   return { name: parts[0] || 'home', arg: parts[1] };
 }
 
-let pages = {};
+// Pages of the core, in the menu after those of the device
+const corePages = {
+  settings: {
+    icon: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm8 3-2-.6-.6-1.5 1-1.8-1.5-1.5-1.8 1-1.5-.6L13 4h-2l-.6 2-1.5.6-1.8-1L5.6 7.1l1 1.8L6 10.4 4 11v2l2 .6.6 1.5-1 1.8 1.5 1.5 1.8-1 1.5.6.6 2h2l.6-2 1.5-.6 1.8 1 1.5-1.5-1-1.8.6-1.5 2-.6z',
+    view: () => html`<${SettingsView}/>`,
+  },
+};
+let pages = corePages;
 
 function Nav({ route, cls }) {
   const active = pages[route.name]?.nav || route.name;
@@ -98,7 +106,7 @@ function App() {
 // Starts the web UI; options: what the device sets of lib/device.js
 export async function startApp(options) {
   Object.assign(device, options);
-  pages = { ...device.pages };
+  pages = { ...device.pages, ...corePages };
   await ready();  // dictionary of the cached language before the first paint
   initLang();
   start();
