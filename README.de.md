@@ -66,7 +66,7 @@ sich von Gerät zu Gerät unterscheidet, lesen sie aus dessen Dateien: `CMakeLis
 
 | Werkzeug | Was es macht |
 |---|---|
-| `provision.py` | schreibt nach dem ersten Flashen über USB das Gerätegeheimnis und die Version der Platine in die Werkspartition und gibt die Werte für den Aufkleber aus |
+| `provision.py` | schreibt nach dem ersten Flashen über USB das Gerätegeheimnis und die Version der Platine in die Werkspartition und gibt die Werte für den Aufkleber aus; ein Gerät kann eigene Zahlen ergänzen (Klasse `Value`) |
 | `ap_password.py` | berechnet die Werte für den Aufkleber noch einmal aus der MAC-Adresse |
 | `ota_upload.py` | installiert einen Build über das Netz |
 | `release.sh` | baut die Release-Dateien jeder Platine und Modulvariante nach `dist/`, mit dem Update-Manifest (`make_manifest.py`) und der SBOM jedes Builds (`sbom.py`) |
