@@ -9,7 +9,7 @@ What differs from device to device is read from its own files, so that no tool h
 device: the name of the firmware image from project() in CMakeLists.txt, the device type of the
 host name from CONFIG_LGAL_DEVICE_TYPE in sdkconfig.defaults.
 
-Usage: device.py project|type     (for shell scripts)
+Usage: device.py root|project|type     (for shell scripts)
 """
 import os
 import pathlib
@@ -44,13 +44,18 @@ def project() -> str:
     return _read("CMakeLists.txt", r"^\s*project\(\s*(\w+)")
 
 
+def name() -> str:
+    """Name of the device as people write it: "LGAL Doser"."""
+    return " ".join(w.upper() if w == "lgal" else w.capitalize() for w in project().split("_"))
+
+
 def device_type() -> str:
     """Device type in host names and MQTT topics: "doser"."""
     return _read("sdkconfig.defaults", r'^CONFIG_LGAL_DEVICE_TYPE="([^"]+)"')
 
 
 if __name__ == "__main__":
-    known = {"project": project, "type": device_type}
+    known = {"root": lambda: ROOT, "project": project, "type": device_type}
     if len(sys.argv) != 2 or sys.argv[1] not in known:
         sys.exit(__doc__)
     print(known[sys.argv[1]]())

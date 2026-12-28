@@ -32,6 +32,11 @@ every version has a tag `v<version>`.
   its label, `ap_password.py` computes the label again, `ota_upload.py` installs a build over the
   network. They come from the Doser and now read the name of the firmware and the device type from
   the device repository.
+- The release tools of the Doser, for every device: `tools/release.sh` builds the files of all
+  boards and module variants with `make_manifest.py` and `sbom.py`, `release_notes.py` and
+  `channel_manifest.py` write the text of a release and the beta channel, `check_image_size.py`
+  watches the OTA slot. `third_party_notices.py` lists the parts a device really has and stops at
+  one whose license it does not know.
 
 ### Changed
 

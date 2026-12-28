@@ -58,14 +58,19 @@ managed components are listed in `idf_component.yml`. A minimal device with all 
 
 ## Tools
 
-The Python tools in `tools/` work for the device repository in which the core is checked out. What
-differs between devices they read from its `CMakeLists.txt` and `sdkconfig.defaults`.
+The tools in `tools/` work for the device repository in which the core is checked out. What differs
+between devices they read from its files: `CMakeLists.txt`, `sdkconfig.defaults`, `version.txt`,
+`boards/` and `variants/`.
 
 | Tool | What it does |
 |---|---|
 | `provision.py` | writes the device secret and the revision of the circuit board into the factory partition after the first USB flash and prints the values for the label |
 | `ap_password.py` | computes the values for the label again from the MAC address |
 | `ota_upload.py` | installs a build over the network |
+| `release.sh` | builds the release files of every board and module variant into `dist/`, with the update manifest (`make_manifest.py`) and the SBOM of each build (`sbom.py`) |
+| `release_notes.py`, `channel_manifest.py` | the text of a GitHub release from `CHANGELOG.md` and the commits, the manifest of the beta channel |
+| `check_image_size.py` | fails when an image fills its OTA slot beyond a limit |
+| `third_party_notices.py` | writes `THIRD-PARTY-NOTICES.txt` from the license files of all parts of the firmware |
 
 ## Tests
 
