@@ -8,6 +8,7 @@
 #include <string>
 
 #include "esp_log.h"
+#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lgal/auth.h"
@@ -29,6 +30,7 @@
 #include "lgal/rtc_trim.h"
 #include "lgal/settings.h"
 #include "lgal/setup.h"
+#include "lgal/supply.h"
 #include "lgal/sysapi.h"
 #include "lgal/timesync.h"
 #include "lgal/ws.h"
@@ -93,6 +95,14 @@ extern "C" void app_main(void) {
     lgal::auth::init();
     lgal::events::set_hook(log_event);
 
+    lgal::supply::Config supply{};
+    supply.gpio = GPIO_NUM_7;
+    supply.divider = 11;
+    supply.limits = {.missing_mv = 12000, .low_mv = 20000};
+    lgal::supply::init(supply);
+    // without its supply the rail of the board is only back-fed through the pins: LAN stays off
+    const bool powered = lgal::supply::boot_state() != lgal::supply::State::Missing;
+
     lgal::net::EthConfig eth{};
     eth.spi_host = SPI2_HOST;
     eth.mosi = GPIO_NUM_11;
@@ -101,13 +111,14 @@ extern "C" void app_main(void) {
     eth.cs = GPIO_NUM_10;
     eth.int_gpio = GPIO_NUM_9;
     eth.clock_mhz = CONFIG_LGAL_ETH_SPI_CLOCK_MHZ;
+    eth.enabled = powered;
     ESP_ERROR_CHECK(lgal::net::init(eth));
     lgal::captive::start();
     lgal::i2c::Config i2c{};
     i2c.sda = GPIO_NUM_8;
     i2c.scl = GPIO_NUM_14;
     // a board starts without its clock module too: the time then comes from NTP alone
-    if (lgal::i2c::init(i2c) != ESP_OK || lgal::rtc::init() != ESP_OK) ESP_LOGW(TAG, "No clock module");
+    if (powered && (lgal::i2c::init(i2c) != ESP_OK || lgal::rtc::init() != ESP_OK)) ESP_LOGW(TAG, "No clock module");
     lgal::rtc_trim::init();
     lgal::timesync::init(lgal::rtc_trim::hooks(), CONFIG_LGAL_TIMEZONE, CONFIG_LGAL_NTP_SERVER);
     lgal::mqtt::set_handlers(on_connect, on_data);
@@ -150,4 +161,12 @@ extern "C" void app_main(void) {
     vTaskDelay(pdMS_TO_TICKS(1500));
     lgal::led::set(lgal::led::State::Boot, false);
     ESP_LOGI(TAG, "%s (board %s) ready", LGAL_BOARD_MODEL, LGAL_BOARD_ID);
+    for (;;) {
+        if (lgal::supply::poll())
+            ESP_LOGW(TAG, "Supply %s (%lu mV)", lgal::supply::state_name(lgal::supply::state()),
+                     static_cast<unsigned long>(lgal::supply::millivolts()));
+        // the supply came back: LAN and clock module start again with the device
+        if (lgal::supply::returned() && lgal::supply::state() != lgal::supply::State::Missing) esp_restart();
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
 }

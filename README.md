@@ -22,7 +22,7 @@ and keeps its history from there.
   WebSocket, the maintenance, setup and login pages with their translations.
 - **Updates over the network:** upload, release manifest with stable and beta channel,
   rollback when a new image does not become reachable.
-- **MQTT** with TLS, settings, RAM log, event hook, status LED and button.
+- **MQTT** with TLS, settings, RAM log, event hook, status LED, button, supply voltage.
 
 Everything a device does on its own (its hardware, its API, its web UI) stays in the device
 repository.
@@ -59,7 +59,7 @@ components are listed in `idf_component.yml`. A minimal device with all of it is
 
 | What | Run |
 |---|---|
-| Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, time zones, clock module, random source | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
+| Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, time zones, clock module, supply voltage, random source | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
 | Fuzzer of the parsers that see input from outside the device | `tests/fuzz/run.sh [rounds] [seed]` |
 | Static analysis | `tests/lint/cppcheck.sh` |
 | Build check of the minimal device (the folder of the core must be named `lgal_core`) | `idf.py -C tests/firmware -DLGAL_BRAND_DIR=<lgal-brand checkout> build` |

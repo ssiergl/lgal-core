@@ -41,4 +41,5 @@ suite ota_manifest ota_manifest.cpp ota_image.cpp json_reader.cpp
 suite posix_tz posix_tz.cpp
 suite rtc rtc_core.cpp
 suite rtc_trim rtc_trim_core.cpp
+suite supply supply_core.cpp
 suite entropy

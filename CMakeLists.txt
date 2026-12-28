@@ -53,10 +53,13 @@ idf_component_register(
         "src/rtc.cpp"
         "src/rtc_trim_core.cpp"
         "src/rtc_trim.cpp"
+        "src/supply_core.cpp"
+        "src/supply.cpp"
     INCLUDE_DIRS "include"
     EMBED_TXTFILES "www/recovery.html" "www/i18n.js" "${flags_js}" "www/login.html" "www/setup.html"
     REQUIRES
         bootloader_support
+        esp_adc
         esp_bootloader_format
         esp_driver_gpio
         esp_driver_i2c

@@ -21,6 +21,9 @@ every version has a tag `v<version>`.
   phase with the time server, trims its drift and tells when its battery is empty.
   `rtc_trim::hooks()` connects all of it to `timesync::init()`.
 - `nvs_blob.h` keeps a struct with its version in NVS.
+- `supply.h`, from the Doser as well, measures the supply voltage of the board behind a voltage
+  divider and tells an undervoltage from a missing supply (USB power only). The pin, the divider
+  and the thresholds come from the device.
 
 ### Changed
 
