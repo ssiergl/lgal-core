@@ -20,6 +20,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "lgal/client_addr.h"
+
 namespace lgal::auth {
 
 // ---------------------------------------------------------------------------
@@ -172,17 +174,17 @@ constexpr int kThrottleSlots = 8;
 class Throttle {
 public:
     // Seconds the client still has to wait (0 = may try now)
-    int64_t wait(uint32_t client, int64_t now) const;
-    void failed(uint32_t client, int64_t now);
-    void succeeded(uint32_t client);
+    int64_t wait(const ClientAddr& client, int64_t now) const;
+    void failed(const ClientAddr& client, int64_t now);
+    void succeeded(const ClientAddr& client);
 
 private:
     struct Slot {
-        uint32_t client = 0;
+        ClientAddr client;
         int failures = 0;
         int64_t until = 0, last = -1;  // last < 0: free
     };
-    const Slot* find(uint32_t client) const;
+    const Slot* find(const ClientAddr& client) const;
     Slot s_[kThrottleSlots];
     Slot overflow_;  // shared by clients without a slot
 };

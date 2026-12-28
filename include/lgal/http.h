@@ -13,6 +13,7 @@
 
 #include "esp_err.h"
 #include "esp_http_server.h"
+#include "lgal/client_addr.h"
 #include "lgal/json_reader.h"
 
 namespace lgal::http {
@@ -36,7 +37,9 @@ bool authorize(httpd_req_t* req);
 // Same for the engineering area: 403 "engineering_locked" if the
 // session has not unlocked it, for pages too (signing in does not unlock it).
 bool authorize_engineering(httpd_req_t* req);
-// Client IPv4 address (network byte order), 0 if unknown
+// Address of the client, all zero if unknown
+ClientAddr client_addr(httpd_req_t* req);
+// Its IPv4 address (network byte order), 0 if unknown or if the client uses IPv6
 uint32_t client_ipv4(httpd_req_t* req);
 
 esp_err_t send_json(httpd_req_t* req, const char* json, const char* status = "200 OK");

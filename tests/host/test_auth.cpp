@@ -359,9 +359,43 @@ static void test_keys() {
     CHECK(auth::find_key(ks, other) == 1 && auth::find_key(ks, key) == 0);
 }
 
+// ClientAddr::from_ipv4 takes the bytes in network order; for the throttle any number will do
+static ClientAddr client(uint32_t n) { return ClientAddr::from_ipv4(n); }
+
+static std::string text(const ClientAddr& c) {
+    char b[40];
+    c.text(b);
+    return b;
+}
+
+static void test_client_addr() {
+    const uint8_t net[4] = {192, 168, 4, 2};
+    uint32_t ip = 0;
+    std::memcpy(&ip, net, sizeof(ip));
+    const ClientAddr v4 = ClientAddr::from_ipv4(ip);
+    CHECK(v4.ipv4() == ip && text(v4) == "192.168.4.2");
+    CHECK(v4 == ClientAddr::from_ipv4(ip) && !(v4 == client(ip + 1)));
+
+    // an IPv6 client that ends in an address of the setup Wi-Fi: no IPv4 address
+    ClientAddr v6;
+    v6.bytes = {0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0x02, 0x11, 0x22, 0xff, 192, 168, 4, 2};
+    CHECK(v6.ipv4() == 0 && !(v6 == v4));
+    CHECK(text(v6) == "fe80:0:0:0:211:22ff:c0a8:402");
+    for (size_t i = 0; i < 12; ++i) {  // only exactly ::ffff:a.b.c.d is one
+        ClientAddr c = v4;
+        c.bytes[i] ^= 1;
+        CHECK(c.ipv4() == 0);
+    }
+
+    CHECK(ClientAddr{}.ipv4() == 0 && text(ClientAddr{}) == "0:0:0:0:0:0:0:0");  // unknown
+    ClientAddr longest;
+    longest.bytes.fill(0xff);
+    CHECK(text(longest) == "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff");
+}
+
 static void test_throttle() {
     auth::Throttle t;
-    const uint32_t ip = 0x0A00002A, ip2 = 0x0A00002B;
+    const ClientAddr ip = client(0x0A00002A), ip2 = client(0x0A00002B);
     for (int i = 0; i < auth::kFreeAttempts; ++i) {
         CHECK(t.wait(ip, 100) == 0);
         t.failed(ip, 100);
@@ -386,16 +420,16 @@ static void test_throttle() {
     auth::Throttle u;
     for (int i = 0; i < 7; ++i) u.failed(ip, 300);
     CHECK(u.wait(ip, 300) == 2);
-    for (uint32_t c = 1; c <= auth::kThrottleSlots; ++c) u.failed(1000 + c, 301);
+    for (uint32_t c = 1; c <= auth::kThrottleSlots; ++c) u.failed(client(1000 + c), 301);
     CHECK(u.wait(ip, 301) == 1);  // ip keeps its record
-    CHECK(u.wait(1001, 301) == 0);
-    CHECK(u.wait(1000 + auth::kThrottleSlots, 301) == 0);  // in the shared overflow record (1 failure)
+    CHECK(u.wait(client(1001), 301) == 0);
+    CHECK(u.wait(client(1000 + auth::kThrottleSlots), 301) == 0);  // in the shared overflow record (1 failure)
 
     // rotating addresses: they share the overflow record and get throttled together
     auth::Throttle r;
     int64_t now = 1000, allowed = 0;
     for (int i = 0; i < 3600; ++i) {  // one attempt per second for an hour, 16 addresses
-        const uint32_t c = 5000 + uint32_t(i % 16);
+        const ClientAddr c = client(5000 + uint32_t(i % 16));
         if (r.wait(c, now) == 0) {
             ++allowed;
             r.failed(c, now);
@@ -405,17 +439,30 @@ static void test_throttle() {
     // at most kMaxWait apart per record after the ramp: 9 records ~ 25 each
     // (without the fix all 3600 attempts got through)
     CHECK(allowed <= (auth::kThrottleSlots + 1) * (auth::kFreeAttempts + 10 + 3600 / auth::kMaxWait));
-    CHECK(r.wait(9999, now) > 0);                   // a new address is throttled as well
+    CHECK(r.wait(client(9999), now) > 0);           // a new address is throttled as well
 
     // records are forgotten after kForget quiet seconds
     auth::Throttle f;
-    for (uint32_t c = 1; c <= auth::kThrottleSlots; ++c) f.failed(c, 10);
-    f.failed(77, 20);  // overflow
-    CHECK(f.wait(77, 20) == 0);
-    f.failed(78, 10 + auth::kForget);  // reuses the slot of client 1
-    for (int i = 0; i < auth::kFreeAttempts; ++i) f.failed(78, 10 + auth::kForget);
-    CHECK(f.wait(78, 10 + auth::kForget) == 1);
-    CHECK(f.wait(1, 10 + auth::kForget) == 0);
+    for (uint32_t c = 1; c <= auth::kThrottleSlots; ++c) f.failed(client(c), 10);
+    f.failed(client(77), 20);  // overflow
+    CHECK(f.wait(client(77), 20) == 0);
+    f.failed(client(78), 10 + auth::kForget);  // reuses the slot of client 1
+    for (int i = 0; i < auth::kFreeAttempts; ++i) f.failed(client(78), 10 + auth::kForget);
+    CHECK(f.wait(client(78), 10 + auth::kForget) == 1);
+    CHECK(f.wait(client(1), 10 + auth::kForget) == 0);
+
+    // clients that use IPv6 go by their whole address, not by its end
+    auth::Throttle s;
+    ClientAddr a6, b6;
+    a6.bytes = {0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0x02, 0x11, 0x22, 0xff, 0xfe, 0x33, 0x44, 0x55};
+    b6.bytes = a6.bytes;
+    b6.bytes[8] = 0x06;
+    for (int i = 0; i <= auth::kFreeAttempts; ++i) s.failed(a6, 400);
+    CHECK(s.wait(a6, 400) == 1 && s.wait(b6, 400) == 0);
+    s.succeeded(b6);
+    CHECK(s.wait(a6, 400) == 1);
+    s.succeeded(a6);
+    CHECK(s.wait(a6, 400) == 0);
 }
 
 static void test_headers() {
@@ -495,6 +542,8 @@ int main() {
     test_engineering();
     std::printf("Auth: API keys\n");
     test_keys();
+    std::printf("Auth: client addresses\n");
+    test_client_addr();
     std::printf("Auth: login throttling\n");
     test_throttle();
     std::printf("Auth: headers\n");

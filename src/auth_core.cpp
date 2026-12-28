@@ -277,19 +277,19 @@ int key_count(const KeyStore& s) {
 }
 
 // ---------------------------------------------------------------------------
-const Throttle::Slot* Throttle::find(uint32_t client) const {
+const Throttle::Slot* Throttle::find(const ClientAddr& client) const {
     for (const auto& s : s_)
         if (s.last >= 0 && s.client == client) return &s;
     return nullptr;
 }
 
-int64_t Throttle::wait(uint32_t client, int64_t now) const {
+int64_t Throttle::wait(const ClientAddr& client, int64_t now) const {
     const Slot* s = find(client);
     if (!s) s = &overflow_;
     return s->last >= 0 && s->until > now ? s->until - now : 0;
 }
 
-void Throttle::failed(uint32_t client, int64_t now) {
+void Throttle::failed(const ClientAddr& client, int64_t now) {
     Slot* slot = const_cast<Slot*>(find(client));
     if (!slot) {
         // a free slot or one quiet for kForget, else the shared overflow record
@@ -315,7 +315,7 @@ void Throttle::failed(uint32_t client, int64_t now) {
     }
 }
 
-void Throttle::succeeded(uint32_t client) {
+void Throttle::succeeded(const ClientAddr& client) {
     // the overflow record stays: it may belong to someone else
     for (auto& s : s_)
         if (s.last >= 0 && s.client == client) s = Slot{};

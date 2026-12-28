@@ -171,20 +171,23 @@ bool authorize(httpd_req_t* req) { return check(req, false); }
 
 bool authorize_engineering(httpd_req_t* req) { return check(req, true); }
 
-uint32_t client_ipv4(httpd_req_t* req) {
+ClientAddr client_addr(httpd_req_t* req) {
     const int fd = httpd_req_to_sockfd(req);
     struct sockaddr_storage addr {};
     socklen_t len = sizeof(addr);
-    if (fd < 0 || getpeername(fd, reinterpret_cast<struct sockaddr*>(&addr), &len) != 0) return 0;
-    uint32_t ip = 0;
+    ClientAddr client;
+    if (fd < 0 || getpeername(fd, reinterpret_cast<struct sockaddr*>(&addr), &len) != 0) return client;
     if (addr.ss_family == AF_INET) {
-        ip = reinterpret_cast<struct sockaddr_in*>(&addr)->sin_addr.s_addr;
+        client = ClientAddr::from_ipv4(reinterpret_cast<struct sockaddr_in*>(&addr)->sin_addr.s_addr);
     } else if (addr.ss_family == AF_INET6) {
-        // IPv4-mapped (::ffff:a.b.c.d); pure IPv6 clients keep their low 32 bits
-        std::memcpy(&ip, &reinterpret_cast<struct sockaddr_in6*>(&addr)->sin6_addr.s6_addr[12], 4);
+        // the server listens on an IPv6 socket, which reports an IPv4 client as ::ffff:a.b.c.d
+        std::memcpy(client.bytes.data(), reinterpret_cast<struct sockaddr_in6*>(&addr)->sin6_addr.s6_addr,
+                    client.bytes.size());
     }
-    return ip;
+    return client;
 }
+
+uint32_t client_ipv4(httpd_req_t* req) { return client_addr(req).ipv4(); }
 
 esp_err_t send_json(httpd_req_t* req, const char* json, const char* status) {
     httpd_resp_set_status(req, status);

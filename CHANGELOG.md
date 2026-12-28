@@ -42,11 +42,15 @@ every version has a tag `v<version>`.
   `channel_manifest.py` write the text of a release and the beta channel, `check_image_size.py`
   watches the OTA slot. `third_party_notices.py` lists the parts a device really has and stops at
   one whose license it does not know.
+- `http::client_addr()` returns the whole address of a client, IPv4 or IPv6 (`client_addr.h`).
 
 ### Changed
 
 - The core checks a time zone itself, so `timesync::init()` needs no `tz_valid` any more. Without
   that argument it used to take any printable text.
+- `http::client_ipv4()` is 0 for a client that uses IPv6. It used to be the last four bytes of its
+  address, which the client chooses: they could look like an address in the setup Wi-Fi. The wait
+  after failed sign-ins goes by the whole address.
 
 ## 3.0.0 – 2026-12-24
 

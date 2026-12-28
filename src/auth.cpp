@@ -236,7 +236,7 @@ esp_err_t post_login(httpd_req_t* req) {
     bool remember = false;
     if (!b.doc.root()["remember"].is_null() && !b.doc.root()["remember"].get(&remember))
         return http::send_error(req, "400 Bad Request", "invalid_param", "remember");
-    const uint32_t ip = http::client_ipv4(req);
+    const ClientAddr client = http::client_addr(req);
     const int64_t now = now_s();
     Guard g;
     // The device password from the label never signs in; it only sets the first admin password (claim)
@@ -244,16 +244,17 @@ esp_err_t post_login(httpd_req_t* req) {
         std::memset(pw, 0, sizeof(pw));
         return http::send_error(req, "409 Conflict", "password_not_set", "Choose the admin password in the setup first");
     }
-    if (const int64_t w = s_throttle.wait(ip, now)) return throttled(req, w);
+    if (const int64_t w = s_throttle.wait(client, now)) return throttled(req, w);
     const bool good = verify(s_pw, pw);
     std::memset(pw, 0, sizeof(pw));
     if (!good) {
-        s_throttle.failed(ip, now);
-        ESP_LOGW(TAG, "Failed login from %u.%u.%u.%u", unsigned(ip & 0xFF), unsigned(ip >> 8 & 0xFF),
-                 unsigned(ip >> 16 & 0xFF), unsigned(ip >> 24));
+        s_throttle.failed(client, now);
+        char from[40];
+        client.text(from);
+        ESP_LOGW(TAG, "Failed login from %s", from);
         return http::send_error(req, "401 Unauthorized", "wrong_password", "Wrong password");
     }
-    s_throttle.succeeded(ip);
+    s_throttle.succeeded(client);
     login_session(req, now, remember);
     if (remember) ESP_LOGI(TAG, "Signed in, staying signed in for %d days", int(kRememberIdle / 86400));
     Json j;
@@ -301,15 +302,15 @@ esp_err_t post_password(httpd_req_t* req) {
     if (!read_body(req, &b)) return ESP_OK;
     char cur[kMaxPassword + 2] = "", pw[kMaxPassword + 2];
     if (!str_member(b.doc.root(), "new", pw, sizeof(pw))) return http::send_error(req, "400 Bad Request", "invalid_param", "new");
-    const uint32_t ip = http::client_ipv4(req);
+    const ClientAddr client = http::client_addr(req);
     Guard g;
     if (is_set(s_pw)) {
-        if (const int64_t w = s_throttle.wait(ip, now)) return throttled(req, w);
+        if (const int64_t w = s_throttle.wait(client, now)) return throttled(req, w);
         if (!str_member(b.doc.root(), "current", cur, sizeof(cur)) || !verify(s_pw, cur)) {
-            s_throttle.failed(ip, now);
+            s_throttle.failed(client, now);
             return http::send_error(req, "403 Forbidden", "wrong_password", "Current password is wrong");
         }
-        s_throttle.succeeded(ip);
+        s_throttle.succeeded(client);
     }
     const char* e = change_password(pw);
     std::memset(pw, 0, sizeof(pw));
@@ -331,20 +332,20 @@ esp_err_t post_claim(httpd_req_t* req) {
     if (!str_member(b.doc.root(), "device_password", dev, sizeof(dev)))
         return http::send_error(req, "400 Bad Request", "invalid_param", "device_password");
     if (!str_member(b.doc.root(), "new", pw, sizeof(pw))) return http::send_error(req, "400 Bad Request", "invalid_param", "new");
-    const uint32_t ip = http::client_ipv4(req);
+    const ClientAddr client = http::client_addr(req);
     const int64_t now = now_s();
     Guard g;
     if (is_set(s_pw)) {
         std::memset(pw, 0, sizeof(pw));
         return http::send_error(req, "409 Conflict", "password_already_set", "An admin password is already set");
     }
-    if (const int64_t w = s_throttle.wait(ip, now)) return throttled(req, w);
+    if (const int64_t w = s_throttle.wait(client, now)) return throttled(req, w);
     if (!equal_str_ct(dev, device::setup_password())) {
         std::memset(pw, 0, sizeof(pw));
-        s_throttle.failed(ip, now);
+        s_throttle.failed(client, now);
         return http::send_error(req, "403 Forbidden", "wrong_password", "Wrong device password");
     }
-    s_throttle.succeeded(ip);
+    s_throttle.succeeded(client);
     const char* e = change_password(pw);
     std::memset(pw, 0, sizeof(pw));
     if (e) return fail(req, e);
@@ -359,8 +360,8 @@ esp_err_t post_claim(httpd_req_t* req) {
 
 esp_err_t post_recover(httpd_req_t* req) {
     if (!http::same_origin(req)) return ESP_OK;
-    const uint32_t ip = http::client_ipv4(req);
-    if (!net::is_setup_ap_client(ip))
+    const ClientAddr client = http::client_addr(req);
+    if (!net::is_setup_ap_client(client.ipv4()))
         return http::send_error(req, "403 Forbidden", "recovery_unavailable",
                                 "Only via the setup Wi-Fi (hold the button for 3 s)");
     Body b;
@@ -371,12 +372,12 @@ esp_err_t post_recover(httpd_req_t* req) {
     if (!str_member(b.doc.root(), "new", pw, sizeof(pw))) return http::send_error(req, "400 Bad Request", "invalid_param", "new");
     const int64_t now = now_s();
     Guard g;
-    if (const int64_t w = s_throttle.wait(ip, now)) return throttled(req, w);
+    if (const int64_t w = s_throttle.wait(client, now)) return throttled(req, w);
     if (!equal_str_ct(dev, device::setup_password())) {
-        s_throttle.failed(ip, now);
+        s_throttle.failed(client, now);
         return http::send_error(req, "403 Forbidden", "wrong_password", "Wrong device password");
     }
-    s_throttle.succeeded(ip);
+    s_throttle.succeeded(client);
     const char* e = change_password(pw);
     std::memset(pw, 0, sizeof(pw));
     if (e) return fail(req, e);
@@ -468,18 +469,18 @@ esp_err_t post_engineering(httpd_req_t* req) {
     if (!read_body(req, &b)) return ESP_OK;
     char key[40];
     if (!str_member(b.doc.root(), "key", key, sizeof(key))) return http::send_error(req, "400 Bad Request", "invalid_param", "key");
-    const uint32_t ip = http::client_ipv4(req);
+    const ClientAddr client = http::client_addr(req);
     Guard g;
     const int s = session_of(req, now);
     if (s < 0) return http::send_error(req, "401 Unauthorized", "unauthorized", "Login required");
-    if (const int64_t w = s_throttle.wait(ip, now)) return throttled(req, w);
+    if (const int64_t w = s_throttle.wait(client, now)) return throttled(req, w);
     const bool good = equal_str_ct(key, device::engineering_key());
     std::memset(key, 0, sizeof(key));
     if (!good) {
-        s_throttle.failed(ip, now);
+        s_throttle.failed(client, now);
         return http::send_error(req, "403 Forbidden", "wrong_key", "Wrong engineering key");
     }
-    s_throttle.succeeded(ip);
+    s_throttle.succeeded(client);
     s_sessions.set_engineering(s, true, now);
     ESP_LOGW(TAG, "Engineering area unlocked");
     return ok(req);
@@ -628,23 +629,23 @@ bool confirm_password(httpd_req_t* req, const char* password) {
         return false;
     }
     const int64_t now = now_s();
-    const uint32_t ip = http::client_ipv4(req);
+    const ClientAddr client = http::client_addr(req);
     Guard g;
     if (session_of(req, now) < 0) {
         http::send_error(req, "401 Unauthorized", "unauthorized", "Login required");
         return false;
     }
-    if (const int64_t w = s_throttle.wait(ip, now)) {
+    if (const int64_t w = s_throttle.wait(client, now)) {
         throttled(req, w);
         return false;
     }
     const bool good = is_set(s_pw) ? verify(s_pw, password) : equal_str_ct(password, device::setup_password());
     if (!good) {
-        s_throttle.failed(ip, now);
+        s_throttle.failed(client, now);
         http::send_error(req, "403 Forbidden", "wrong_password", "Wrong password");
         return false;
     }
-    s_throttle.succeeded(ip);
+    s_throttle.succeeded(client);
     return true;
 }
 
@@ -662,13 +663,13 @@ Result check(httpd_req_t* req, bool engineering) {
     // API key + engineering key header (tools)
     char ek[40];
     if (!header(req, "X-Engineering-Key", ek, sizeof(ek))) return Result::EngineeringLocked;
-    const uint32_t ip = http::client_ipv4(req);
-    if (s_throttle.wait(ip, now)) return Result::Throttled;
+    const ClientAddr client = http::client_addr(req);
+    if (s_throttle.wait(client, now)) return Result::Throttled;
     if (!equal_str_ct(ek, device::engineering_key())) {
-        s_throttle.failed(ip, now);
+        s_throttle.failed(client, now);
         return Result::EngineeringLocked;
     }
-    s_throttle.succeeded(ip);
+    s_throttle.succeeded(client);
     return Result::Ok;
 }
 
