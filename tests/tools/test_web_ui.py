@@ -75,3 +75,13 @@ def test_imports_exist():
             assert wanted - exports(MODULES[target]) == set(), f"{name}: {path}"
             found += 1
     assert found > 10
+
+
+def test_languages():
+    """The firmware, the web UI and the page texts of the core know the same languages, each with its
+    file: the web UI would ask for a missing one on every start"""
+    header = (TOOLS.parent / "include" / "lgal" / "settings.h").read_text(encoding="utf-8")
+    firmware = re.findall(r'"(\w+)"', re.search(r"kLanguages\[\] = \{([^}]*)\}", header)[1])
+    listed = re.search(r"^export const languages = \[(.*)\];", MODULES["lib/i18n.js"], re.M)[1]
+    assert firmware[0] == "en" and re.findall(r"\['(\w+)',", listed) == firmware
+    assert sorted(p.stem for p in (UI / "lang").glob("*.json")) == sorted(firmware[1:])
