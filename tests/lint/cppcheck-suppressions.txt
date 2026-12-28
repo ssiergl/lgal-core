@@ -9,6 +9,7 @@
 subtractPointers:src/auth.cpp
 subtractPointers:src/setup.cpp
 subtractPointers:src/sysapi.cpp
+subtractPointers:src/webfiles.cpp
 
 # Sha256::finish() feeds the one padding byte with update(&pad, 1): with len 1 the 64-byte
 # block loop never reads past it

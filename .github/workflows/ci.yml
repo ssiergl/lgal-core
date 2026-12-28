@@ -64,7 +64,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: ssiergl/lgal-brand
-          path: brand  # the flags of the language picker
+          path: brand  # flags, style sheet and logo of the pages
       - uses: ./lgal_core/.github/actions/esp-idf
       - name: Build the minimal firmware (tests/firmware)
         shell: bash

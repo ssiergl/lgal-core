@@ -19,7 +19,8 @@ and keeps its history from there.
 - **Clock:** time via NTP, a DS3231 module on the I²C bus that keeps it without a network and
   whose drift is trimmed, time zones with summer time.
 - **Web server:** HTTP API with sign-in (admin password, API keys, engineering area),
-  WebSocket, the maintenance, setup and login pages with their translations.
+  WebSocket, the maintenance, setup and login pages with their translations and the shared
+  design of the brand repository.
 - **Updates over the network:** upload, release manifest with stable and beta channel,
   rollback when a new image does not become reachable.
 - **MQTT** with TLS, settings, RAM log, event hook, status LED, button, supply voltage.
@@ -70,6 +71,7 @@ between devices they read from its files: `CMakeLists.txt`, `sdkconfig.defaults`
 | `release.sh` | builds the release files of every board and module variant into `dist/`, with the update manifest (`make_manifest.py`) and the SBOM of each build (`sbom.py`) |
 | `release_notes.py`, `channel_manifest.py` | the text of a GitHub release from `CHANGELOG.md` and the commits, the manifest of the beta channel |
 | `check_image_size.py` | fails when an image fills its OTA slot beyond a limit |
+| `pack_web.py` | packs files of the web pages for the firmware, the build calls it |
 | `third_party_notices.py` | writes `THIRD-PARTY-NOTICES.txt` from the license files of all parts of the firmware |
 
 ## Tests

@@ -1,9 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# The flags of the language picker are part of the shared web design in the brand
-# repository (web/ is GPL-3.0-or-later). The device repository has it as Git
-# submodule brand/; another place: set LGAL_BRAND_DIR before project() or with
+# The flags of the language picker, the style sheet and the background reef are the
+# shared web design in the brand repository (web/ is GPL-3.0-or-later), which also
+# holds the logo (not GPL, see its TRADEMARKS.md). The device repository has it as
+# Git submodule brand/; another place: set LGAL_BRAND_DIR before project() or with
 # idf.py -DLGAL_BRAND_DIR=<path>.
 if(NOT DEFINED LGAL_BRAND_DIR)
     idf_build_get_property(project_dir PROJECT_DIR)
@@ -55,6 +56,8 @@ idf_component_register(
         "src/rtc_trim.cpp"
         "src/supply_core.cpp"
         "src/supply.cpp"
+        "src/webfiles_core.cpp"
+        "src/webfiles.cpp"
     INCLUDE_DIRS "include"
     EMBED_TXTFILES "www/recovery.html" "www/i18n.js" "${flags_js}" "www/login.html" "www/setup.html"
     REQUIRES
@@ -84,6 +87,21 @@ idf_component_register(
         log
         lwip
 )
+
+# Files of the pages under /ui/ (lgal/webfiles.h), packed into one block
+idf_build_get_property(python PYTHON)
+set(pack "${COMPONENT_DIR}/tools/pack_web.py")
+get_filename_component(brand "${LGAL_BRAND_DIR}" ABSOLUTE BASE_DIR "${COMPONENT_DIR}")
+set(css "${brand}/web/lgal.css")
+set(reef "${brand}/web/reef.js")
+set(logo "${brand}/logo/lgal-plaque.svg")
+set(design "${CMAKE_CURRENT_BINARY_DIR}/web_design.bin")
+add_custom_command(
+    OUTPUT "${design}"
+    COMMAND "${python}" "${pack}" "${design}" "lgal.css=${css}" "lib/reef.js=${reef}" "logo.svg=${logo}"
+    DEPENDS "${pack}" "${css}" "${reef}" "${logo}"
+    VERBATIM)
+target_add_binary_data(${COMPONENT_LIB} "${design}" BINARY)
 
 # Board descriptor in the image (lgal/ota_image.h): keep it although nothing
 # references it

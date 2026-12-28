@@ -14,8 +14,8 @@
 try{const t=localStorage.getItem('lgal.theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}
 </script>
 <style>
-/* Colours, cards, fields, buttons, the reef and the background logo come from the web UI
-   (ui/lgal.css, public: the shared design from the brand repository), so the setup looks like the pages behind it. */
+/* Colours, cards, fields, buttons, the reef and the background logo are the shared design of the
+   brand repository (ui/lgal.css, public, lgal/webfiles.h), so the setup looks like the pages behind it. */
 body{min-height:100vh;min-height:100dvh}
 .mark{--head-h:56px}
 @media (max-width:939px){  /* no bottom bar here: the reef sits on the bottom edge */

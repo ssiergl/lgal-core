@@ -34,6 +34,7 @@
 #include "lgal/supply.h"
 #include "lgal/sysapi.h"
 #include "lgal/timesync.h"
+#include "lgal/webfiles.h"
 #include "lgal/ws.h"
 
 namespace {
@@ -134,6 +135,7 @@ extern "C" void app_main(void) {
     lgal::mqtt::register_handlers(server);
     lgal::captive::register_handlers(server);
     lgal::setup::register_handlers(server);
+    lgal::webfiles::register_handlers(server);
     lgal::ws::set_status_writer(write_status);
     lgal::ws::on_message("ping", on_ping);
     lgal::ws::register_handlers(server);
