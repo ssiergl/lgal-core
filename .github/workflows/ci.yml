@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Host tests, a short fuzz run, cppcheck and the build check of a minimal firmware with the core
-# alone on each push to main and each pull request. GitHub only offers Ubuntu runners; every job
-# runs in Debian, ESP-IDF too (.github/actions/esp-idf).
+# Host tests, a short fuzz run, cppcheck, the tests of the Python tools and the build check of a
+# minimal firmware with the core alone on each push to main and each pull request. GitHub only
+# offers Ubuntu runners; every job runs in Debian, ESP-IDF too (.github/actions/esp-idf).
 name: CI
 on:
   push:
@@ -38,6 +38,18 @@ jobs:
       - uses: actions/checkout@v7
       - name: cppcheck
         run: sh tests/lint/cppcheck.sh
+  tools:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install pytest
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            ca-certificates git python3 python3-pytest
+      - uses: actions/checkout@v7
+      - name: Python tools (pytest)
+        run: python3 -m pytest -q tests/tools
   firmware:
     runs-on: ubuntu-24.04
     container: debian:trixie

@@ -28,6 +28,10 @@ every version has a tag `v<version>`.
   button and supply sense.
 - `device::board_rev()` and `board_version()`: the revision of the circuit board, stored in the
   factory partition, 1.0 when none is there.
+- `tools/provision.py` writes the device secret and the board revision of a new device and prints
+  its label, `ap_password.py` computes the label again, `ota_upload.py` installs a build over the
+  network. They come from the Doser and now read the name of the firmware and the device type from
+  the device repository.
 
 ### Changed
 

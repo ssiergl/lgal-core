@@ -56,6 +56,17 @@ managed components are listed in `idf_component.yml`. A minimal device with all 
 `tests/firmware/`: its `sdkconfig.defaults` lists the ESP-IDF options the core needs, its
 `main.cpp` starts every module and sets each hook.
 
+## Tools
+
+The Python tools in `tools/` work for the device repository in which the core is checked out. What
+differs between devices they read from its `CMakeLists.txt` and `sdkconfig.defaults`.
+
+| Tool | What it does |
+|---|---|
+| `provision.py` | writes the device secret and the revision of the circuit board into the factory partition after the first USB flash and prints the values for the label |
+| `ap_password.py` | computes the values for the label again from the MAC address |
+| `ota_upload.py` | installs a build over the network |
+
 ## Tests
 
 | What | Run |
@@ -63,6 +74,7 @@ managed components are listed in `idf_component.yml`. A minimal device with all 
 | Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, time zones, clock module, supply voltage, random source | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
 | Fuzzer of the parsers that see input from outside the device | `tests/fuzz/run.sh [rounds] [seed]` |
 | Static analysis | `tests/lint/cppcheck.sh` |
+| The tools, against a made-up device repository | `python3 -m pytest tests/tools` |
 | Build check of the minimal device (the folder of the core must be named `lgal_core`) | `idf.py -C tests/firmware -DLGAL_BRAND_DIR=<lgal-brand checkout> build` |
 
 The CI runs all of it on each push and pull request, every job in Debian
