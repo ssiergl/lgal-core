@@ -140,7 +140,7 @@ extern "C" void app_main(void) {
     lgal::sysapi::set_home_page(home_page);
     lgal::http::route(server, "/api/v1/sample", HTTP_GET, get_sample);
     lgal::sysapi::add_link("setup", "Setup wizard", "/setup");
-    lgal::sysapi::add_info([](lgal::Json& j) { j.kv("board_rev", "1.0"); });
+    lgal::sysapi::add_info([](lgal::Json& j) { j.kv("board_rev", lgal::device::board_version()); });
     lgal::sysapi::add_i18n("i18n.add({en:{busy:'The device is busy'},de:{busy:'Das Gerät ist beschäftigt'}});");
     lgal::sysapi::set_restart_hook([] { ESP_LOGI(TAG, "Restart"); });
     lgal::ota::set_guard([](std::string& reason) {
@@ -161,7 +161,7 @@ extern "C" void app_main(void) {
 
     vTaskDelay(pdMS_TO_TICKS(1500));
     lgal::led::set(lgal::led::State::Boot, false);
-    ESP_LOGI(TAG, "%s (board %s) ready", LGAL_BOARD_MODEL, LGAL_BOARD_ID);
+    ESP_LOGI(TAG, "%s (board %s v%s) ready", LGAL_BOARD_MODEL, LGAL_BOARD_ID, lgal::device::board_version().c_str());
     for (;;) {
         if (lgal::supply::poll())
             ESP_LOGW(TAG, "Supply %s (%lu mV)", lgal::supply::state_name(lgal::supply::state()),

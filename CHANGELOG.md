@@ -26,6 +26,8 @@ every version has a tag `v<version>`.
   and the thresholds come from the device.
 - `base_pins.h` names the pins that all boards of the series share: LAN module, I²C bus, RGB light,
   button and supply sense.
+- `device::board_rev()` and `board_version()`: the revision of the circuit board, stored in the
+  factory partition, 1.0 when none is there.
 
 ### Changed
 

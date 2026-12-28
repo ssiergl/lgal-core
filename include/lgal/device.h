@@ -6,6 +6,7 @@
 // the name the user gives the device and the host name that follows from it
 // (lgal/device_name.h).
 
+#include <cstdint>
 #include <string>
 
 #include "esp_err.h"
@@ -43,5 +44,12 @@ const std::string& engineering_key();
 // true if this start created the device secret (nothing provisioned): the
 // serial console then shows both passwords once, nobody else can know them.
 bool secret_created();
+
+// Revision of the circuit board from the factory partition
+// (tools/provision.py --board-rev) times ten: 11 = v1.1, 10 = v1.0 also when
+// none is stored. All revisions of a board ID share the pins; a newer one may
+// add parts that the firmware must not expect on an older one.
+uint8_t board_rev();
+const std::string& board_version();  // the same as text, "1.1"
 
 }  // namespace lgal::device

@@ -24,10 +24,12 @@ constexpr const char* TAG = "device";
 constexpr const char* kNs = "lgal";
 constexpr const char* kFactory = "fctry";  // factory partition, untouched by the factory reset
 constexpr const char* kKeySecret = "secret";
+constexpr const char* kKeyBoardRev = "board_rev";
 constexpr const char* kKeyName = "dev_name";
 constexpr const char* kKeyHost = "dev_host";
 
-std::string s_mac, s_short, s_default, s_ssid, s_pass, s_eng;
+std::string s_mac, s_short, s_default, s_ssid, s_pass, s_eng, s_board_version;
+uint8_t s_board_rev = 10;
 bool s_created = false;
 // written by the HTTP task, read everywhere: copies under the lock
 SemaphoreHandle_t s_mx = nullptr;
@@ -93,6 +95,18 @@ std::string load_secret(bool* created) {
     nvs_close(h);
     return secret;
 }
+
+// Revision of the circuit board times ten, after load_secret() has opened the
+// factory partition
+uint8_t load_board_rev() {
+    uint8_t rev = 0;
+    nvs_handle_t h;
+    if (nvs_open_from_partition(kFactory, kNs, NVS_READONLY, &h) == ESP_OK) {
+        if (nvs_get_u8(h, kKeyBoardRev, &rev) != ESP_OK) rev = 0;
+        nvs_close(h);
+    }
+    return rev < 10 ? 10 : rev;
+}
 }  // namespace
 
 static_assert(sizeof(CONFIG_LGAL_DEVICE_TYPE) > 1, "set CONFIG_LGAL_DEVICE_TYPE in the device's sdkconfig.defaults");
@@ -116,6 +130,10 @@ void init() {
     s_pass = pw;
     auth::derive_password(secret.c_str(), "LGAL-ENG", mac, 16, pw);
     s_eng = pw;
+
+    s_board_rev = load_board_rev();
+    snprintf(tmp, sizeof(tmp), "%u.%u", s_board_rev / 10u, s_board_rev % 10u);
+    s_board_version = tmp;
 
     s_mx = xSemaphoreCreateMutex();
     nvs_handle_t h;
@@ -170,5 +188,8 @@ const std::string& setup_ssid() { return s_ssid; }
 const std::string& setup_password() { return s_pass; }
 const std::string& engineering_key() { return s_eng; }
 bool secret_created() { return s_created; }
+
+uint8_t board_rev() { return s_board_rev; }
+const std::string& board_version() { return s_board_version; }
 
 }  // namespace lgal::device
