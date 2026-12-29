@@ -44,6 +44,8 @@ every version has a tag `v<version>`.
   instead of a copy of its own. Every device serves that file, also one without a web UI.
 - The managed component `espressif/mdns` is held at `^1.16.1` like the others are at theirs. Until
   now any version was allowed, so the next major one could have come in unnoticed.
+- Amount fields ("80 ml") have the clearer border that the brand repository now gives input fields and
+  switches (its new colour token `--field`). With an older state of that repository they keep the old one.
 
 ### Fixed
 

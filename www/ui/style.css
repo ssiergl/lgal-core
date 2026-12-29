@@ -45,7 +45,7 @@
 .field .switch, td .switch { margin-top: 0; }
 label.field { display: grid; gap: 6px; font-size: 13px; color: var(--mut); font-weight: 600; }
 .field .lbl { font-size: 13px; color: var(--mut); font-weight: 600; }
-.amount { display: inline-flex; align-items: center; background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; }
+.amount { display: inline-flex; align-items: center; background: var(--card-2); border: 1px solid var(--field, var(--line)); border-radius: 10px; }
 .amount:focus-within { outline: 2px solid var(--acc); outline-offset: 2px; }
 .amount input { border: 0; background: transparent; width: 7ch; text-align: right; outline: none; }
 .amount span { padding: 0 10px 0 2px; color: var(--mut); font-size: 13px; font-weight: 500; }
