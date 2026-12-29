@@ -41,6 +41,10 @@ every version has a tag `v<version>`.
 - An update right after another one says why it has to wait: "The last update is still being
   checked. Please try again in a minute." (409 `ota_unconfirmed`). It ended in "Flash write error",
   as if the memory of the device was broken.
+- The test of another Wi-Fi network works over Wi-Fi too. The device leaves its network for it, so
+  the page lost the connection and never showed the result. Now it says so beforehand, waits until
+  the device is back and shows the result; the test starts a second after the request, so that its
+  answer still arrives.
 - Web UI: a device that does not answer no longer leaves a page waiting for minutes. A question ends
   after 20 seconds with "No connection to the device", a change after 60. The questions a page asks
   regularly no longer pile up in the browser in the meantime, where they held up the next click.

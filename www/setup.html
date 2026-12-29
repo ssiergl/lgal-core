@@ -683,7 +683,10 @@ $('scan').onclick=async()=>{
 $('wtest').onclick=async()=>{
   const ssid=$('ssid').value,pw=$('wpw').value;$('wtest').disabled=true;msg('net_msg',t('net.testing',{s:ssid}),'mut');
   try{await api('POST','api/v1/net/wlan/test',{ssid,password:pw,dhcp:true});
-    let r;for(let i=0;i<60;i++){await sleep(1000);r=await api('GET','api/v1/net/wlan/test');if(r.state!=='running')break}
+    let r={};for(let i=0;i<60;i++){await sleep(1000);
+      // the setup Wi-Fi moves to the channel of the network: a phone may lose it for a moment
+      try{r=await api('GET','api/v1/net/wlan/test')}catch(e){if(e.body)throw e;continue}
+      if(r.state!=='running')break}
     if(r.state!=='ok'){msg('net_msg',t('net.fail',{r:t('r.'+(r.reason||'timeout'))}));return}
     // LAN stays preferred; Wi-Fi takes over without cable
     await api('PUT','api/v1/net/settings',{mode:'auto',wlan:{ssid,password:pw,dhcp:true}});

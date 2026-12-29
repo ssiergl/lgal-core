@@ -4,10 +4,10 @@
 // Network (settings page): connection status for everyone; interface, LAN /
 // Wi-Fi addresses, Wi-Fi search and test in the pro view.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api, every } from '../lib/api.js';
+import { api, every, tryGet } from '../lib/api.js';
 import { html } from '../lib/html.js';
 import { addCore, errText, t } from '../lib/i18n.js';
-import { SaveBar, Toggle, useMsg } from '../lib/ui.js';
+import { ask, SaveBar, Toggle, useMsg } from '../lib/ui.js';
 
 addCore({
   en: {
@@ -25,6 +25,7 @@ addCore({
     'nw.ssid': 'Network (SSID)', 'nw.password': 'Password', 'nw.pw.keep': 'unchanged',
     'nw.scan': 'Search', 'nw.scan.run': 'Searching …', 'nw.scan.none': 'No networks found.', 'nw.scan.fail': 'Search failed.',
     'nw.test': 'Test Wi-Fi', 'nw.test.run': 'Connecting to {s} …', 'nw.test.ok': 'Connected – address {ip}. Not saved yet.', 'nw.test.fail': 'Connection failed: {r}',
+    'nw.test.ask': 'The device is connected over Wi-Fi. For the test it leaves its network for up to a minute, then it comes back. This page has no connection in the meantime.',
     'nw.saved': 'Saved. The settings apply in a moment.',
     'nw.saved.moved': 'Saved. The device will be at {u} – this page may lose the connection.',
     'nw.field': 'Please check: {f}',
@@ -167,20 +168,24 @@ export function NetworkCard({ pro }) {
   };
 
   const test = async () => {
+    if (s.active === 'wlan' && !(await ask(t('nw.test.ask'), { ok: t('nw.test') }))) return;
     const w = bodyOf(d, cfg).wlan;
     setBusy('test');
     setBad('');
     msg.ok(t('nw.test.run', { s: w.ssid }));
     try {
       await api('POST', 'api/v1/net/wlan/test', w);
-      let r;
-      for (let i = 0; i < 60 && alive.current; ++i) {
+      // 25 s at most for the test, the rest for the way back to the saved network
+      const end = Date.now() + 75000;
+      let r = null;
+      while (alive.current && Date.now() < end) {
         await sleep(1000);
-        r = await api('GET', 'api/v1/net/wlan/test');
-        if (r.state !== 'running') break;
+        r = await tryGet('api/v1/net/wlan/test');
+        if (r && r.state !== 'running') break;
       }
-      if (r && r.state === 'ok') msg.ok(t('nw.test.ok', { ip: r.ip }));
-      else msg.err(t('nw.test.fail', { r: t('nw.r.' + ((r && r.reason) || 'timeout')) }));
+      if (!r) msg.err(t('err.network'));
+      else if (r.state === 'ok') msg.ok(t('nw.test.ok', { ip: r.ip }));
+      else msg.err(t('nw.test.fail', { r: t('nw.r.' + (r.reason || 'timeout')) }));
     } catch (e) {
       fail(e);
     } finally {

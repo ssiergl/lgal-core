@@ -117,6 +117,8 @@ ScanResult s_scan[kScanMax];
 int s_scan_count = 0;
 
 bool s_test_active = false;
+bool s_test_pending = false;  // starts at s_test_at_ms
+int64_t s_test_at_ms = 0;
 StaTarget s_test{};
 int64_t s_test_deadline_ms = 0;
 TestResult s_test_result;
@@ -510,7 +512,14 @@ void reconcile() {
     // scan results
     if (ev.scan_done && s_scan_state == ScanState::Running) collect_scan();
 
-    // connection test result
+    // connection test: start and result
+    if (s_test_pending && now >= s_test_at_ms) {
+        s_test_pending = false;
+        s_test_active = true;
+        s_test_deadline_ms = now + kTestTimeoutMs;
+        // a connection with exactly these credentials counts only once it is (re)established
+        s_sta_has_applied = false;
+    }
     if (s_test_active) {
         TestResult r;
         if (st.wlan == WlanState::Connected && st.wlan_ip && s_sta_connecting && s_sta_has_applied &&
@@ -935,7 +944,7 @@ ScanState scan_results(ScanResult* out, int max, int* count) {
     return s_scan_state;
 }
 
-esp_err_t start_wlan_test(const char* ssid, const char* password, const netcfg::IpConfig& ip) {
+esp_err_t start_wlan_test(const char* ssid, const char* password, const netcfg::IpConfig& ip, int start_delay_ms) {
     if (!s_wifi_inited) return ESP_ERR_INVALID_STATE;
     netcfg::Config probe;
     netcfg::Error e;
@@ -950,12 +959,10 @@ esp_err_t start_wlan_test(const char* ssid, const char* password, const netcfg::
     std::strcpy(s_test.ssid, ssid);
     std::strcpy(s_test.password, password);
     s_test.ip = ip;
-    s_test_active = true;
-    s_test_deadline_ms = now_ms() + kTestTimeoutMs;
+    s_test_pending = true;
+    s_test_at_ms = now_ms() + (s_test_active ? 0 : start_delay_ms);
     s_test_result = TestResult{};
     s_test_result.state = TestState::Running;
-    // a connection with exactly these credentials counts only once it is (re)established
-    s_sta_has_applied = false;
     ESP_LOGI(TAG, "Wi-Fi test: \"%s\"", ssid);
     reconcile();
     return ESP_OK;

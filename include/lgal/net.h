@@ -96,9 +96,10 @@ esp_err_t start_scan();  // ESP_ERR_INVALID_STATE while a scan is running
 // left out) and returns the state.
 ScanState scan_results(ScanResult* out, int max, int* count);
 
-// Connection test with credentials that are not stored yet (setup wizard).
-// While it runs, the Wi-Fi client uses these credentials; afterwards the
-// stored settings apply again.
+// Connection test with credentials that are not stored yet (setup wizard,
+// settings page). While it runs, the Wi-Fi client uses these credentials;
+// afterwards the stored settings apply again. It starts after start_delay_ms:
+// a request that came over the Wi-Fi still gets its answer (0 = at once).
 enum class TestState : uint8_t { Idle, Running, Ok, Failed };
 struct TestResult {
     TestState state = TestState::Idle;
@@ -106,7 +107,8 @@ struct TestResult {
     uint8_t reason = 0;    // wifi_err_reason_t (Failed), 0 = timeout
 };
 inline constexpr int kTestTimeoutMs = 25000;
-esp_err_t start_wlan_test(const char* ssid, const char* password, const netcfg::IpConfig& ip);
+esp_err_t start_wlan_test(const char* ssid, const char* password, const netcfg::IpConfig& ip,
+                          int start_delay_ms = 0);
 TestResult wlan_test_result();
 
 }  // namespace lgal::net

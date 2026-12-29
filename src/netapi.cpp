@@ -175,7 +175,7 @@ esp_err_t post_test(httpd_req_t* req) {
     // IP members as in the "wlan" object of the settings
     ok = ok && netcfg::parse_ip(root, "wlan", &c.wlan, &e) && netcfg::validate(c, &e);
     esp_err_t err = ESP_OK;
-    if (ok) err = net::start_wlan_test(c.ssid, c.password, c.wlan);
+    if (ok) err = net::start_wlan_test(c.ssid, c.password, c.wlan, kApplyDelayMs);
     std::memset(c.password, 0, sizeof(c.password));
     if (!ok) return send_input_error(req, e);
     if (err != ESP_OK) return http::send_error(req, "503 Service Unavailable", "wifi_unavailable", esp_err_to_name(err));
