@@ -5,20 +5,25 @@
 """Uploads firmware to an LGAL device via OTA.
 
 Usage:
-    tools/ota_upload.py lgal-doser-eeff.local --key lgal_...
-    tools/ota_upload.py 192.168.1.50 --bin build/<project>.bin --password ...
+    tools/ota_upload.py lgal-doser-eeff.local            # asks for the admin password
+    tools/ota_upload.py lgal-doser-eeff.local --key      # asks for an API key
+    tools/ota_upload.py 192.168.1.50 --bin build/<project>.bin
 
 Without --bin it takes the image of the last build in the build/ folder of the
 device repository.
 
-Login: an API key (--key or LGAL_API_KEY, created in the web UI settings) or
-the admin password (--password or LGAL_PASSWORD). The device password from
-the label never signs in: on a new device choose the admin password in the
-setup wizard first (steps 1 and 2, http://192.168.4.1/setup); updates work
-from then on, also before the rest of the setup is done.
+Login: the admin password or an API key (created in the web UI settings). The
+script asks for it without showing it; for scripts it takes LGAL_API_KEY or
+LGAL_PASSWORD from the environment. A value right after --key or --password
+works too, but stays in the history of the shell and shows in the list of
+processes. The device password from the label never signs in: on a new device
+choose the admin password in the setup wizard first (steps 1 and 2,
+http://192.168.4.1/setup); updates work from then on, also before the rest of
+the setup is done.
 Afterwards the script waits until the device answers with the new version.
 """
 import argparse
+import getpass
 import json
 import os
 import pathlib
@@ -66,6 +71,21 @@ class Client:
             raise
 
 
+def credentials(args):
+    """(API key, admin password), one of them: from the option, else from the environment, else typed in."""
+    if args.key is not None:
+        return args.key or getpass.getpass("API key: "), None
+    if args.password is not None:
+        return None, args.password or getpass.getpass("Admin password of the device: ")
+    key, password = os.environ.get("LGAL_API_KEY"), os.environ.get("LGAL_PASSWORD")
+    if key or password:
+        return key, password
+    if not sys.stdin.isatty():
+        sys.exit("Login missing: LGAL_API_KEY or LGAL_PASSWORD "
+                 "(a new device needs its admin password from the setup first)")
+    return None, getpass.getpass("Admin password of the device: ")
+
+
 def info(client):
     _, body = client.request("/api/v1/system/info", timeout=5)
     return json.loads(body)
@@ -75,16 +95,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("host")
     ap.add_argument("--bin", help="firmware image (default: build/<project>.bin of the device repository)")
-    ap.add_argument("--key", default=os.environ.get("LGAL_API_KEY"), help="API key (lgal_...)")
-    ap.add_argument("--password", default=os.environ.get("LGAL_PASSWORD"), help="admin password")
+    ap.add_argument("--key", nargs="?", const="", help="sign in with an API key; asked for without a value")
+    ap.add_argument("--password", nargs="?", const="",
+                    help="sign in with the admin password (default); asked for without a value")
     args = ap.parse_args()
 
-    password = args.password
-    if not password and not args.key:
-        sys.exit("Login missing (--key or --password; a new device needs its admin password from the setup first)")
-
     image = pathlib.Path(args.bin or device.ROOT / "build" / f"{device.project()}.bin").read_bytes()
-    client = Client(f"http://{args.host}", key=args.key, password=password)
+    key, password = credentials(args)
+    client = Client(f"http://{args.host}", key=key, password=password)
 
     try:
         before = info(client)

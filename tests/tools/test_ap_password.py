@@ -3,6 +3,8 @@
 
 # Must give the same values as the firmware (tests/host/test_auth.cpp, test_derive): the label
 # printed at provisioning and the passwords the device accepts come from the same formula.
+import sys
+
 import pytest
 
 import ap_password
@@ -41,6 +43,17 @@ def test_master_too_short(tmp_path):
     f.write_text("short\n")
     with pytest.raises(SystemExit):
         ap_password.read_master(f)
+
+
+@pytest.mark.parametrize("args,asked", [(["--secret"], 1), (["--secret", "test-secret"], 0)])
+def test_device_secret_itself(monkeypatch, capsys, args, asked):
+    prompts = []
+    monkeypatch.setattr(ap_password.getpass, "getpass", lambda text: prompts.append(text) or "test-secret")
+    monkeypatch.setattr(sys, "argv", ["ap_password.py", "A0:B1:C2:D3:E4:F5", *args])
+    ap_password.main()
+    out = capsys.readouterr().out
+    assert "jr5rf4tqe4ax" in out and "test-secret" not in out
+    assert len(prompts) == asked
 
 
 def test_label_names_the_device_type(capsys):

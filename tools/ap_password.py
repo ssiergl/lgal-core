@@ -19,14 +19,19 @@ device secret as in lgal::auth::derive_password (src/auth_core.cpp):
 Usage:
     tools/ap_password.py AA:BB:CC:DD:EE:FF                      # master from factory.secret
     tools/ap_password.py AA:BB:CC:DD:EE:FF --master-file FILE
-    tools/ap_password.py AA:BB:CC:DD:EE:FF --secret <64 hex>    # device secret itself
+    tools/ap_password.py AA:BB:CC:DD:EE:FF --secret             # asks for the device secret itself
     tools/ap_password.py AA:BB:CC:DD:EE:FF --engineering        # also the engineering key
+
+Keep factory.secret readable for yourself only (chmod 600). The device secret
+can follow --secret, but then stays in the history of the shell and shows in
+the list of processes.
 
 A device that was not provisioned created a random secret on its first
 start and showed its passwords once on the serial console; they cannot be
 computed here.
 """
 import argparse
+import getpass
 import hashlib
 import hmac
 import pathlib
@@ -65,7 +70,7 @@ def parse_mac(text: str) -> bytes:
 
 def secret_from_args(args, mac: bytes) -> str:
     if args.secret is not None:
-        return args.secret
+        return args.secret or getpass.getpass("Device secret (64 hex digits): ").strip()
     return device_secret(read_master(args.master_file), mac)
 
 
@@ -87,7 +92,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mac", help="base MAC, e.g. AA:BB:CC:DD:EE:FF")
     ap.add_argument("--master-file", default=str(MASTER_FILE), help="manufacturer master (default: factory.secret)")
-    ap.add_argument("--secret", help="the device secret itself (64 hex digits) instead of the master")
+    ap.add_argument("--secret", nargs="?", const="",
+                    help="the device secret itself (64 hex digits) instead of the master; asked for without a value")
     ap.add_argument("--engineering", action="store_true", help="also print the engineering key")
     args = ap.parse_args()
     mac = parse_mac(args.mac)

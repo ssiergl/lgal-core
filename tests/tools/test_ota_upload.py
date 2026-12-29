@@ -80,6 +80,34 @@ def test_uploads_the_last_build(host, monkeypatch, capsys, login):
     assert "firmware 0.2.0 (ota_1" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("args,prompt,typed", [
+    ([], "password", "test-admin-pw"),
+    (["--password"], "password", "test-admin-pw"),
+    (["--key"], "API key", "lgal_test"),
+])
+def test_asks_for_the_login(host, monkeypatch, capsys, args, prompt, typed):
+    asked = []
+    monkeypatch.setattr(ota_upload.getpass, "getpass", lambda text: asked.append(text) or typed)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    upload(monkeypatch, host, *args)
+    assert FakeDevice.state["image"] == b"image" * 100
+    assert len(asked) == 1 and prompt in asked[0]
+    assert typed not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name,value", [("LGAL_API_KEY", "lgal_test"), ("LGAL_PASSWORD", "test-admin-pw")])
+def test_takes_the_login_from_the_environment(host, monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+    upload(monkeypatch, host)
+    assert FakeDevice.state["image"] == b"image" * 100
+
+
+def test_an_option_goes_before_the_environment(host, monkeypatch):
+    monkeypatch.setenv("LGAL_API_KEY", "lgal_of_another_device")
+    upload(monkeypatch, host, "--password", "test-admin-pw")
+    assert FakeDevice.state["image"] == b"image" * 100
+
+
 def test_takes_a_named_image(host, monkeypatch, tmp_path):
     (tmp_path / "other.bin").write_bytes(b"other")
     upload(monkeypatch, host, "--key", "lgal_test", "--bin", str(tmp_path / "other.bin"))
