@@ -23,6 +23,8 @@ struct RtcHooks {
     std::function<bool(int64_t* utc)> read;
     // utc is also the system time now; ntp = fresh NTP time (else set by hand)
     std::function<bool(int64_t utc, bool ntp)> write;
+    // the RTC works: it answers and has a valid time (Status::rtc_ok)
+    std::function<bool()> ok;
     // optional: the RTC lost its time while the device was off
     std::function<bool()> lost;
 };
@@ -34,7 +36,7 @@ struct Status {
     Source source;
     int64_t utc;
     int64_t last_ntp_sync;  // 0 = never
-    bool rtc_ok;
+    bool rtc_ok;    // RtcHooks::ok
     bool rtc_lost;  // RtcHooks::lost
 };
 

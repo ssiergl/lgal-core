@@ -4,7 +4,8 @@
 #pragma once
 // RTC upkeep on the device: keeps the DS3231 (lgal/rtc.h) in phase with NTP and
 // trims its aging register automatically whenever a time server is set (logic
-// in rtc_trim_core.h, state in NVS "lgal").
+// in rtc_trim_core.h, state in NVS "lgal"). It also watches the module: one that
+// was there at the start and fails later is reported within about three minutes.
 // Every RTC write of the time synchronization goes through here:
 //   rtc::init();
 //   rtc_trim::init();

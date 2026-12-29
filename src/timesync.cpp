@@ -38,7 +38,6 @@ SemaphoreHandle_t s_mx = nullptr;
 bool s_sntp_running = false;
 volatile Source s_source = Source::None;
 volatile int64_t s_last_ntp = 0;
-volatile bool s_rtc_ok = false;
 esp_timer_handle_t s_timer = nullptr;
 
 int64_t now_utc() {
@@ -56,11 +55,7 @@ void set_system(int64_t utc) {
 bool load_from_rtc(const char* why) {
     if (!s_rtc.read) return false;
     int64_t utc = 0;
-    if (!s_rtc.read(&utc) || utc < kMinValid) {
-        s_rtc_ok = false;
-        return false;
-    }
-    s_rtc_ok = true;
+    if (!s_rtc.read(&utc) || utc < kMinValid) return false;
     set_system(utc);
     if (s_source != Source::Ntp && s_source != Source::Manual) s_source = Source::Rtc;
     ESP_LOGI(TAG, "System time from RTC (%s)", why);
@@ -70,13 +65,13 @@ bool load_from_rtc(const char* why) {
 void on_ntp(timeval* tv) {
     s_last_ntp = tv->tv_sec;
     s_source = Source::Ntp;
-    if (s_rtc.write) s_rtc_ok = s_rtc.write(tv->tv_sec, true);
+    const bool rtc = s_rtc.write && s_rtc.write(tv->tv_sec, true);
     char buf[32];
     time_t t = tv->tv_sec;
     tm lt{};
     localtime_r(&t, &lt);
     strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S %Z", &lt);
-    ESP_LOGI(TAG, "NTP time %s, RTC %s", buf, s_rtc_ok ? "updated" : "unavailable");
+    ESP_LOGI(TAG, "NTP time %s, RTC %s", buf, rtc ? "updated" : "unavailable");
 }
 
 bool load_str(const char* key, char* out, size_t len) {
@@ -178,7 +173,7 @@ Status status() {
     s.valid = s.utc >= kMinValid;
     s.source = s.valid ? s_source : Source::None;
     s.last_ntp_sync = s_last_ntp;
-    s.rtc_ok = s_rtc_ok;
+    s.rtc_ok = s_rtc.ok && s_rtc.ok();
     s.rtc_lost = s_rtc.lost && s_rtc.lost();
     return s;
 }
@@ -187,8 +182,8 @@ bool set_manual(int64_t utc) {
     if (utc < kMinValid || utc > kMaxValid) return false;
     set_system(utc);
     s_source = Source::Manual;
-    if (s_rtc.write) s_rtc_ok = s_rtc.write(utc, false);
-    ESP_LOGI(TAG, "Time set manually, RTC %s", s_rtc_ok ? "updated" : "unavailable");
+    const bool rtc = s_rtc.write && s_rtc.write(utc, false);
+    ESP_LOGI(TAG, "Time set manually, RTC %s", rtc ? "updated" : "unavailable");
     return true;
 }
 

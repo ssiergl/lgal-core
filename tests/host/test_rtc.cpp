@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Host tests for the time registers of the DS3231 (lgal/rtc_core.h).
+// Host tests for the time registers of the DS3231 and the watch over the module (lgal/rtc_core.h).
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
@@ -68,9 +68,27 @@ static void test_decode() {
     CHECK(refused({0x00, 0x00, 0x00, 1, 0x01, 0x13, 0x26}));  // month 13
 }
 
+static void test_watch() {
+    // two failed checks are none, the third in a row is a fault, reported once
+    rtc::Watch w(true);
+    CHECK(!w.update(false) && !w.update(false) && w.ok());
+    CHECK(!w.update(true) && w.ok());  // it answered again: counted from the start
+    CHECK(!w.update(false) && !w.update(false) && w.ok());
+    CHECK(w.update(false) && !w.ok());
+    for (int i = 0; i < 10; ++i) CHECK(!w.update(false) && !w.ok());
+    // one good answer is enough
+    CHECK(w.update(true) && w.ok() && !w.update(true));
+    CHECK(!w.update(false) && !w.update(false) && w.ok());
+    // a new module has no time until the first one is written
+    rtc::Watch fresh;
+    CHECK(!fresh.ok() && !fresh.update(false) && !fresh.ok());
+    CHECK(fresh.update(true) && fresh.ok());
+}
+
 int main() {
     test_encode();
     test_decode();
+    test_watch();
     std::printf("DS3231 registers: %d checks, %d failures\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

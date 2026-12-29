@@ -10,6 +10,13 @@ every version has a tag `v<version>`.
 
 ## Unreleased – 3.2.0
 
+### Added
+
+- The clock module is checked every minute while the device runs: `rtc_ok` turns false after the
+  third failure in a row and true again with the first good answer. A module that failed was only
+  noticed at the next start, or within the hour without a time server. A device with
+  `timesync::RtcHooks` of its own sets the new hook `ok`; `rtc_trim::hooks()` has it.
+
 ### Changed
 
 - The way back to the previous firmware, when a new one does not become reachable, waits until the

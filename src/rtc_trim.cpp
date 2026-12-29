@@ -11,8 +11,10 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "lgal/i2c_bus.h"
 #include "lgal/nvs_blob.h"
 #include "lgal/rtc.h"
+#include "lgal/rtc_core.h"
 
 namespace lgal::rtc_trim {
 
@@ -22,6 +24,8 @@ constexpr const char* kNs = "lgal";
 constexpr const char* kKey = "rtctrim";
 constexpr uint16_t kVersion = 1;
 constexpr uint32_t kNtp = 1, kManual = 2;
+constexpr uint32_t kCheckMs = 60 * 1000;         // the module still works
+constexpr uint32_t kFaultyCheckMs = 600 * 1000;  // rarer once it does not: a hanging bus writes to the log every time
 
 TaskHandle_t s_task = nullptr;
 SemaphoreHandle_t s_mx = nullptr;
@@ -29,6 +33,8 @@ State s_state;
 int32_t s_offset = 0;
 int64_t s_measured_at = 0;
 std::atomic<bool> s_battery{false};  // set at boot, cleared when the RTC turns out to have kept its time
+rtc::Watch s_watch;                  // only init() and the task
+std::atomic<bool> s_ok{false};       // its result
 
 struct Lock {
     Lock() { xSemaphoreTake(s_mx, portMAX_DELAY); }
@@ -39,6 +45,17 @@ int64_t now_utc() {
     timeval tv{};
     gettimeofday(&tv, nullptr);
     return tv.tv_sec;
+}
+
+bool read_time(int64_t* utc) {
+    bool lost = true;
+    return rtc::present() && rtc::read(utc, &lost) == ESP_OK && !lost;
+}
+
+// The probe comes first: a missing module does not answer it either, but costs no line in the log
+bool works() {
+    int64_t utc = 0;
+    return rtc::present() && i2c::probe(rtc::kAddr) && read_time(&utc) && utc >= timesync::kMinValid;
 }
 
 void save(const State& s) {
@@ -107,10 +124,16 @@ void handle_manual() {
 void task(void*) {
     for (;;) {
         uint32_t bits = 0;
-        xTaskNotifyWait(0, UINT32_MAX, &bits, portMAX_DELAY);
+        // without the module at the start there is nothing to watch
+        const TickType_t wait = rtc::present() ? pdMS_TO_TICKS(s_watch.ok() ? kCheckMs : kFaultyCheckMs) : portMAX_DELAY;
+        xTaskNotifyWait(0, UINT32_MAX, &bits, wait);
         if (!rtc::present()) continue;
         if (bits & kManual) handle_manual();
         else if (bits & kNtp) handle_ntp();
+        if (!s_watch.update(works())) continue;
+        s_ok = s_watch.ok();
+        if (s_ok) ESP_LOGI(TAG, "RTC has a valid time");
+        else ESP_LOGE(TAG, "RTC does not answer or has no valid time");
     }
 }
 }  // namespace
@@ -122,22 +145,22 @@ void init() {
     // the firmware had set the clock before
     s_battery = rtc::lost_at_boot() && s_state.ever_set;
     if (s_battery.load()) ESP_LOGW(TAG, "RTC lost its time while off - check the backup battery");
+    s_watch = rtc::Watch(works());
+    s_ok = s_watch.ok();
     if (xTaskCreate(task, "rtc_trim", 3072, nullptr, 2, &s_task) != pdPASS) ESP_LOGE(TAG, "task not started");
 }
 
 timesync::RtcHooks hooks() {
     timesync::RtcHooks h;
-    h.read = [](int64_t* utc) {
-        bool lost = true;
-        return rtc::present() && rtc::read(utc, &lost) == ESP_OK && !lost;
-    };
+    h.read = read_time;
     h.write = [](int64_t, bool ntp) {
         if (!rtc::present()) return false;
         if (ntp) on_ntp();
         else on_manual();
         return true;
     };
-    h.lost = [] { return battery_warning(); };
+    h.ok = [] { return s_ok.load(); };
+    h.lost = battery_warning;
     return h;
 }
 
