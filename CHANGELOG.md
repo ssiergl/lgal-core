@@ -45,6 +45,10 @@ every version has a tag `v<version>`.
   the page lost the connection and never showed the result. Now it says so beforehand, waits until
   the device is back and shows the result; the test starts a second after the request, so that its
   answer still arrives.
+- Saving the MQTT settings no longer holds up the web server. When the broker did not answer, ending
+  the old connection took 10 seconds and more, and the device answered nobody in that time. The
+  connection changes in the background now. Storing or removing a certificate only interrupts a
+  connection that uses it.
 - Web UI: a device that does not answer no longer leaves a page waiting for minutes. A question ends
   after 20 seconds with "No connection to the device", a change after 60. The questions a page asks
   regularly no longer pile up in the browser in the meantime, where they held up the next click.

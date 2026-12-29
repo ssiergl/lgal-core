@@ -4,8 +4,9 @@
 #include "lgal/mqtt.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
+#include <memory>
+#include <utility>
 
 #include "esp_crt_bundle.h"
 #include "esp_log.h"
@@ -13,6 +14,7 @@
 #include "esp_tls_errors.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "freertos/task.h"
 #include "lgal/device.h"
 #include "lgal/events.h"
 #include "lgal/http.h"
@@ -40,17 +42,22 @@ struct Stored {
     mqttcfg::Config cfg;
 };
 
-// Locking: s_op serialises restarts (settings, CA). s_mx guards the data
-// below for short moments; esp-mqtt calls under s_mx are made only outside
-// the MQTT task, whose callbacks never take s_mx (no lock-order deadlock).
+using Pem = std::shared_ptr<const std::string>;
+
+// Locking: s_op serialises changes of the settings and the CA. s_mx guards the
+// data below, for short moments only: the web server waits for it. s_use is
+// held while a task publishes, stop() waits for it before the client goes.
+// The callbacks of the MQTT task take none of them (no lock-order deadlock).
 SemaphoreHandle_t s_op = nullptr;
 SemaphoreHandle_t s_mx = nullptr;
+SemaphoreHandle_t s_use = nullptr;
 mqttcfg::Config s_cfg;
-char* s_ca = nullptr;  // PEM incl. terminator; referenced by a running client
+Pem s_ca;  // nullptr: none stored
 esp_mqtt_client_handle_t s_client = nullptr;
 std::string s_base;  // base topic
 // Snapshot of the running connection: written only while no client runs,
 // read lock-free by the MQTT task (Session, last will)
+Pem s_run_ca;        // the client refers to its text
 std::string s_lwt;   // "<base>/status"
 std::string s_run_base;
 mqttcfg::Config s_run_cfg;  // password wiped
@@ -60,8 +67,12 @@ std::string s_clean;
 ConnectHandler s_on_connect = nullptr;
 DataHandler s_on_data = nullptr;
 
-portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;  // status
-Status s_status;
+portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;  // status and restart
+Status s_status;         // of the running client
+bool s_due = false;      // it still has the settings before the last change
+bool s_worker = false;   // restart_client() runs
+State s_due_state = State::Disabled;  // what status() says while s_due
+int64_t s_due_ms = 0;
 
 struct Guard {
     explicit Guard(SemaphoreHandle_t m) : m_(m) { xSemaphoreTake(m_, portMAX_DELAY); }
@@ -74,6 +85,12 @@ int64_t now_ms() { return esp_timer_get_time() / 1000; }
 std::string default_base(const std::string& host) {
     return std::string(mqttcfg::kDefaultPrefix) + CONFIG_LGAL_DEVICE_TYPE + "/" + host;
 }
+
+std::string base_of(const mqttcfg::Config& c) {
+    return c.base_topic[0] ? std::string(c.base_topic) : default_base(device::default_hostname());
+}
+
+bool uses_ca(const mqttcfg::Config& c) { return c.enabled && c.tls == mqttcfg::Tls::Custom; }
 
 bool under(const char* topic, int len, const std::string& base) {
     return len > static_cast<int>(base.size()) && std::strncmp(topic, base.c_str(), base.size()) == 0 &&
@@ -170,9 +187,11 @@ void load() {
     }
     size_t ca_len = 0;
     if (nvs_get_blob(h, kKeyCa, nullptr, &ca_len) == ESP_OK && ca_len > 1 && ca_len <= mqttcfg::kCaMax) {
-        char* buf = static_cast<char*>(std::malloc(ca_len));
-        if (buf && nvs_get_blob(h, kKeyCa, buf, &ca_len) == ESP_OK && buf[ca_len - 1] == '\0') s_ca = buf;
-        else std::free(buf);
+        std::string pem(ca_len, '\0');  // stored with its terminator
+        if (nvs_get_blob(h, kKeyCa, pem.data(), &ca_len) == ESP_OK && pem.back() == '\0') {
+            pem.pop_back();
+            s_ca = std::make_shared<const std::string>(std::move(pem));
+        }
     }
     nvs_close(h);
     mqttcfg::Error e;
@@ -212,7 +231,7 @@ esp_err_t save_ca(const char* pem, size_t len_with_nul) {
 
 // --- client ------------------------------------------------------------------
 
-// with s_op
+// stop() and start(): only in init() and restart_client()
 void stop() {
     esp_mqtt_client_handle_t old;
     {
@@ -221,19 +240,22 @@ void stop() {
         s_client = nullptr;  // publish() returns false from here on
     }
     if (!old) return;
-    if (connected()) esp_mqtt_client_publish(old, s_lwt.c_str(), "offline", 7, 1, 1);
+    { Guard u(s_use); }  // one that still publishes
+    portENTER_CRITICAL(&s_mux);
+    const bool online = s_status.state == State::Connected;
+    portEXIT_CRITICAL(&s_mux);
+    if (online) esp_mqtt_client_publish(old, s_lwt.c_str(), "offline", 7, 1, 1);
     esp_mqtt_client_destroy(old);  // waits for the MQTT task
     set_state(State::Disabled, nullptr);
 }
 
-// with s_op, client stopped
+// client stopped
 void start() {
     mqttcfg::Config c;
     {
         Guard g(s_mx);
         c = s_cfg;
-        s_base = c.base_topic[0] ? std::string(c.base_topic)
-                                 : default_base(device::default_hostname());
+        s_base = base_of(c);
         s_lwt = s_base + "/status";
         // a changed base topic: clean up below the old one (not when the new
         // one lies below it)
@@ -242,22 +264,21 @@ void start() {
         s_run_base = s_base;
         s_run_cfg = c;
         std::memset(s_run_cfg.password, 0, sizeof(s_run_cfg.password));
+        s_run_ca = uses_ca(c) ? s_ca : nullptr;
     }
-    if (!c.enabled) {
-        set_state(State::Disabled, nullptr);
-        return;
-    }
+    set_state(c.enabled ? State::Connecting : State::Disabled, nullptr);
+    if (!c.enabled) return;
     esp_mqtt_client_config_t mc = {};
     mc.broker.address.hostname = c.host;
     mc.broker.address.port = mqttcfg::port(c);
     mc.broker.address.transport = c.tls == mqttcfg::Tls::Off ? MQTT_TRANSPORT_OVER_TCP : MQTT_TRANSPORT_OVER_SSL;
     if (c.tls == mqttcfg::Tls::Bundle) mc.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
     if (c.tls == mqttcfg::Tls::Custom) {
-        if (!s_ca) {
+        if (!s_run_ca) {
             set_state(State::Connecting, "tls");
             return;
         }
-        mc.broker.verification.certificate = s_ca;  // kept by reference
+        mc.broker.verification.certificate = s_run_ca->c_str();  // kept by reference
     }
     mc.credentials.client_id = device::default_hostname().c_str();
     if (c.username[0]) {
@@ -275,24 +296,65 @@ void start() {
     mc.buffer.size = 2048;
     mc.task.stack_size = 6144;
     esp_mqtt_client_handle_t h = esp_mqtt_client_init(&mc);
-    std::memset(&c, 0, sizeof(c));  // copies of the strings are inside the client
+    std::memset(c.password, 0, sizeof(c.password));  // the client has its own copy
     if (!h) {
         ESP_LOGE(TAG, "Client init failed");
         set_state(State::Connecting, "tcp");
         return;
     }
     esp_mqtt_client_register_event(h, MQTT_EVENT_ANY, on_event, nullptr);
-    set_state(State::Connecting, nullptr);
     if (esp_mqtt_client_start(h) != ESP_OK) {
         ESP_LOGE(TAG, "Client start failed");
         esp_mqtt_client_destroy(h);
         set_state(State::Connecting, "tcp");
         return;
     }
-    Guard g(s_mx);
-    s_client = h;
-    ESP_LOGI(TAG, "Broker %s:%u (%s), base topic %s", s_cfg.host, mqttcfg::port(s_cfg), mqttcfg::tls_name(s_cfg.tls),
-             s_base.c_str());
+    {
+        Guard g(s_mx);
+        s_client = h;
+    }
+    ESP_LOGI(TAG, "Broker %s:%u (%s), base topic %s", c.host, mqttcfg::port(c), mqttcfg::tls_name(c.tls),
+             s_run_base.c_str());
+}
+
+void restart_client() {
+    while (true) {
+        portENTER_CRITICAL(&s_mux);
+        const bool due = s_due;
+        if (!due) s_worker = false;
+        portEXIT_CRITICAL(&s_mux);
+        if (!due) return;
+        stop();
+        portENTER_CRITICAL(&s_mux);
+        s_due = false;  // start() takes the settings: a change from here on is another round
+        portEXIT_CRITICAL(&s_mux);
+        start();
+    }
+}
+
+void restart_task(void*) {
+    restart_client();
+    vTaskDelete(nullptr);
+}
+
+// Lets the client run with the changed settings. Ending one that is just connecting takes until its
+// timeouts (10 s and more), so a task does it: the web server, which calls this, would answer
+// nobody in that time.
+void restart() {
+    bool enabled;
+    {
+        Guard g(s_mx);
+        enabled = s_cfg.enabled;
+    }
+    const int64_t now = now_ms();
+    portENTER_CRITICAL(&s_mux);
+    s_due = true;
+    s_due_state = enabled ? State::Connecting : State::Disabled;
+    s_due_ms = now;
+    const bool runs = s_worker;
+    s_worker = true;
+    portEXIT_CRITICAL(&s_mux);
+    if (!runs && xTaskCreate(restart_task, "mqtt_restart", 6144, nullptr, 4, nullptr) != pdPASS) restart_client();
 }
 
 // --- CA ----------------------------------------------------------------------
@@ -428,8 +490,9 @@ void set_handlers(ConnectHandler on_connect, DataHandler on_data) {
 esp_err_t init() {
     if (s_mx) return ESP_OK;
     s_op = xSemaphoreCreateMutex();
+    s_use = xSemaphoreCreateMutex();
     s_mx = xSemaphoreCreateMutex();
-    if (!s_op || !s_mx) return ESP_ERR_NO_MEM;
+    if (!s_op || !s_use || !s_mx) return ESP_ERR_NO_MEM;
     load();
     Guard op(s_op);
     start();
@@ -447,12 +510,12 @@ esp_err_t set_config(const mqttcfg::Config& c) {
     Guard op(s_op);
     const esp_err_t err = save_cfg(c);
     if (err != ESP_OK) return err;
-    stop();
     {
         Guard g(s_mx);
         s_cfg = c;
+        s_base = base_of(c);
     }
-    start();
+    restart();
     return ESP_OK;
 }
 
@@ -478,15 +541,19 @@ bool ca_present() {
 CaInfo ca_info() {
     CaInfo info;
     if (!s_mx) return info;
-    Guard g(s_mx);
-    if (s_ca && !parse_ca(s_ca, std::strlen(s_ca) + 1, &info)) info.present = true;  // stored, but unreadable
+    Pem ca;
+    {
+        Guard g(s_mx);
+        ca = s_ca;
+    }
+    if (ca && !parse_ca(ca->c_str(), ca->size() + 1, &info)) info.present = true;  // stored, but unreadable
     return info;
 }
 
 std::string ca_pem() {
     if (!s_mx) return {};
     Guard g(s_mx);
-    return s_ca ? std::string(s_ca) : std::string();
+    return s_ca ? *s_ca : std::string();
 }
 
 bool ca_valid(const char* pem, size_t len) {
@@ -498,23 +565,17 @@ bool ca_valid(const char* pem, size_t len) {
 const char* set_ca(const char* pem, size_t len) {
     if (!s_mx) return "storage_failed";
     if (!ca_valid(pem, len)) return "invalid_certificate";
-    char* buf = static_cast<char*>(std::malloc(len + 1));
-    if (!buf) return "storage_failed";
-    std::memcpy(buf, pem, len);
-    buf[len] = '\0';
+    Pem ca = std::make_shared<const std::string>(pem, len);
     Guard op(s_op);
-    if (save_ca(buf, len + 1) != ESP_OK) {
-        std::free(buf);
-        return "storage_failed";
-    }
-    stop();  // the running client may reference the old certificate
+    if (save_ca(ca->c_str(), len + 1) != ESP_OK) return "storage_failed";
+    bool used;
     {
         Guard g(s_mx);
-        std::free(s_ca);
-        s_ca = buf;
+        s_ca = std::move(ca);
+        used = uses_ca(s_cfg);
     }
-    start();
     ESP_LOGI(TAG, "CA certificate saved (%u bytes)", unsigned(len));
+    if (used) restart();
     return nullptr;
 }
 
@@ -523,16 +584,11 @@ const char* clear_ca() {
     Guard op(s_op);
     {
         Guard g(s_mx);
-        if (s_cfg.enabled && s_cfg.tls == mqttcfg::Tls::Custom) return "ca_in_use";
+        if (uses_ca(s_cfg)) return "ca_in_use";
     }
     if (save_ca(nullptr, 0) != ESP_OK) return "storage_failed";
-    stop();
-    {
-        Guard g(s_mx);
-        std::free(s_ca);
-        s_ca = nullptr;
-    }
-    start();
+    Guard g(s_mx);
+    s_ca.reset();  // a client about to be stopped still has it (s_run_ca)
     return nullptr;
 }
 
@@ -547,7 +603,12 @@ const char* state_name(State s) {
 
 Status status() {
     portENTER_CRITICAL(&s_mux);
-    const Status s = s_status;
+    Status s = s_status;
+    if (s_due) {  // the old connection no longer counts
+        s.state = s_due_state;
+        s.error = nullptr;
+        s.since_ms = s_due_ms;
+    }
     portEXIT_CRITICAL(&s_mux);
     return s;
 }
@@ -556,9 +617,14 @@ bool connected() { return status().state == State::Connected; }
 
 bool publish(const std::string& topic, const char* payload, int len, bool retain, int qos) {
     if (!s_mx) return false;
-    Guard g(s_mx);
-    if (!s_client || !connected()) return false;
-    return esp_mqtt_client_publish(s_client, topic.c_str(), payload, len, qos, retain ? 1 : 0) >= 0;
+    Guard u(s_use);
+    esp_mqtt_client_handle_t client;
+    {
+        Guard g(s_mx);
+        client = s_client;
+    }
+    if (!client || !connected()) return false;
+    return esp_mqtt_client_publish(client, topic.c_str(), payload, len, qos, retain ? 1 : 0) >= 0;
 }
 
 esp_err_t register_handlers(httpd_handle_t server) {

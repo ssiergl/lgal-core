@@ -51,7 +51,8 @@ esp_err_t init();  // after settings::init, device::init and net::init
 
 // Contains the password: never send it out
 mqttcfg::Config config();
-// Saves and restarts the client (validated by the caller: mqttcfg::parse)
+// Saves; the client is restarted in the background, config(), base_topic() and
+// status() tell the new state at once (validated by the caller: mqttcfg::parse)
 esp_err_t set_config(const mqttcfg::Config& c);
 // Base topic in use ("" in the settings = "lg-aquatic-life/<device type>/<factory
 // host name>", so it stays when the device gets a name). After a change of the
