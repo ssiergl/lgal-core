@@ -10,6 +10,11 @@ every version has a tag `v<version>`.
 
 ## Unreleased – 3.2.0
 
+### Changed
+
+- The managed component `espressif/mdns` is held at `^1.16.1` like the others are at theirs. Until
+  now any version was allowed, so the next major one could have come in unnoticed.
+
 ### Fixed
 
 - A factory reset now erases the last crash report too. It is a copy of the memory, so the Wi-Fi
