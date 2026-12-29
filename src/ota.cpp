@@ -220,10 +220,22 @@ void finish(bool ok) {
     s_busy = false;
 }
 
+// The running image is new and not confirmed yet (start_rollback_guard)
+bool unconfirmed() {
+    const esp_partition_t* running = esp_ota_get_running_partition();
+    esp_ota_img_states_t state;
+    return running && esp_ota_get_state_partition(running, &state) == ESP_OK && state == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
 // Everything that has to pass before flashing starts. nullptr = go (s_busy taken).
 const char* begin_update(std::string& reason) {
     bool expected = false;
     if (!s_busy.compare_exchange_strong(expected, true)) return "ota_in_progress";
+    // the other slot holds the firmware to go back to, ESP-IDF does not overwrite it until then
+    if (unconfirmed()) {
+        s_busy = false;
+        return "ota_unconfirmed";
+    }
     if (s_guard && !s_guard(reason)) {
         s_busy = false;
         return "guard";
@@ -235,15 +247,24 @@ const char* begin_update(std::string& reason) {
     return nullptr;
 }
 
+// Answer for an update or a check that could not be started (codes of begin_update, start_url,
+// start_release_install, start_check)
+esp_err_t start_error(httpd_req_t* req, const char* e, const std::string& reason) {
+    if (!std::strcmp(e, "invalid_url")) return http::send_error(req, "400 Bad Request", e, "Invalid URL (http:// or https://)");
+    if (!std::strcmp(e, "http_not_allowed"))
+        return http::send_error(req, "400 Bad Request", e, "Plain http is not allowed (setting allow_http)");
+    if (!std::strcmp(e, "no_source")) return http::send_error(req, "400 Bad Request", e, "No update source set");
+    if (!std::strcmp(e, "ota_in_progress")) return http::send_error(req, "409 Conflict", e, "An update is already in progress");
+    if (!std::strcmp(e, "ota_unconfirmed"))
+        return http::send_error(req, "409 Conflict", e, "The last update is still being checked, try again in a minute");
+    if (!std::strcmp(e, "guard")) return http::send_error(req, "409 Conflict", reason.c_str(), "Update not allowed right now");
+    return http::send_error(req, "500 Internal Server Error", e, e);
+}
+
 esp_err_t post_firmware(httpd_req_t* req) {
     if (!http::authorize(req)) return ESP_OK;
     std::string reason;
-    if (const char* e = begin_update(reason)) {
-        if (!std::strcmp(e, "ota_in_progress"))
-            return http::send_error(req, "409 Conflict", e, "An update is already in progress");
-        if (!std::strcmp(e, "guard")) return http::send_error(req, "409 Conflict", reason.c_str(), "Update not allowed right now");
-        return http::send_error(req, "500 Internal Server Error", e, "No OTA partition");
-    }
+    if (const char* e = begin_update(reason)) return start_error(req, e, reason);
     const esp_partition_t* target = esp_ota_get_next_update_partition(nullptr);
     if (req->content_len < kHeaderLen || req->content_len > target->size) {
         s_busy = false;
@@ -808,16 +829,6 @@ esp_err_t get_status(httpd_req_t* req) {
     return http::send_json(req, j.c_str());
 }
 
-esp_err_t start_error(httpd_req_t* req, const char* e, const std::string& reason) {
-    if (!std::strcmp(e, "invalid_url")) return http::send_error(req, "400 Bad Request", e, "Invalid URL (http:// or https://)");
-    if (!std::strcmp(e, "http_not_allowed"))
-        return http::send_error(req, "400 Bad Request", e, "Plain http is not allowed (setting allow_http)");
-    if (!std::strcmp(e, "no_source")) return http::send_error(req, "400 Bad Request", e, "No update source set");
-    if (!std::strcmp(e, "ota_in_progress")) return http::send_error(req, "409 Conflict", e, "An update is already in progress");
-    if (!std::strcmp(e, "guard")) return http::send_error(req, "409 Conflict", reason.c_str(), "Update not allowed right now");
-    return http::send_error(req, "500 Internal Server Error", e, e);
-}
-
 esp_err_t post_url(httpd_req_t* req) {
     if (!http::authorize_engineering(req)) return ESP_OK;
     std::string body;
@@ -977,28 +988,21 @@ esp_err_t register_handlers(httpd_handle_t server) {
     if (esp_timer_create(&args, &t) == ESP_OK) esp_timer_start_periodic(t, kCheckTickUs);
     return ESP_OK;
 }
+
 void start_rollback_guard(std::function<bool()> health_check) {
-    const esp_partition_t* running = esp_ota_get_running_partition();
-    esp_ota_img_states_t state;
-    if (esp_ota_get_state_partition(running, &state) != ESP_OK || state != ESP_OTA_IMG_PENDING_VERIFY) {
-        return;
-    }
-    ESP_LOGW(TAG, "Firmware in %s is new (PENDING_VERIFY), verifying in %d s", running->label,
+    if (!unconfirmed()) return;
+    ESP_LOGW(TAG, "Firmware in %s is new (PENDING_VERIFY), verifying in %d s", esp_ota_get_running_partition()->label,
              CONFIG_LGAL_OTA_CONFIRM_DELAY_S);
     s_health = std::move(health_check);
     xTaskCreate(rollback_task, "ota_verify", 4096, nullptr, 5, nullptr);
 }
 
 void keep_pending_on_restart() {
-    const esp_partition_t* running = esp_ota_get_running_partition();
-    esp_ota_img_states_t state;
-    if (!running || esp_ota_get_state_partition(running, &state) != ESP_OK || state != ESP_OTA_IMG_PENDING_VERIFY) {
-        return;
-    }
+    if (!unconfirmed()) return;
     s_pending_kept = true;
     // the same slot again: ESP-IDF only sets its state back to NEW, and the bootloader
     // starts it once more as PENDING_VERIFY
-    const esp_err_t err = esp_ota_set_boot_partition(running);
+    const esp_err_t err = esp_ota_set_boot_partition(esp_ota_get_running_partition());
     if (err == ESP_OK) {
         ESP_LOGW(TAG, "Restart before the new firmware was confirmed: it is checked again after the restart");
     } else {

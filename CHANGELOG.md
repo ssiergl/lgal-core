@@ -25,6 +25,9 @@ every version has a tag `v<version>`.
 - The sign-in works in a browser that sends many cookies of other services on the same host name
   along, for example behind a proxy. The core only read them up to 255 characters and did not find
   its own among more; the web server now takes 2 KB of request headers instead of 1 KB.
+- An update right after another one says why it has to wait: "The last update is still being
+  checked. Please try again in a minute." (409 `ota_unconfirmed`). It ended in "Flash write error",
+  as if the memory of the device was broken.
 
 ## 3.1.0 – 2026-12-28
 

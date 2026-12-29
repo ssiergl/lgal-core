@@ -156,6 +156,7 @@
       'err.storage_error': 'Could not save setting',
       'err.no_coredump': 'No coredump stored',
       'err.ota_in_progress': 'An update is already in progress',
+      'err.ota_unconfirmed': 'The last update is still being checked. Please try again in a minute.',
       'err.no_ota_partition': 'No update partition available',
       'err.invalid_size': 'Invalid file size',
       'err.transfer_aborted': 'Transfer aborted',

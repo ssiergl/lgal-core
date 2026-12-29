@@ -36,7 +36,7 @@ addCore({
     'mt.diag': 'Diagnostics', 'mt.core.t': 'Crash report', 'mt.log.t': 'Device log', 'mt.log.h': 'The latest messages of the firmware.', 'mt.log': 'Show log', 'mt.log.hide': 'Hide log', 'mt.log.reload': 'Reload',
     'mt.core': 'A crash report (coredump) is stored.', 'mt.core.dl': 'Download', 'mt.core.del': 'Delete', 'mt.core.deleted': 'Crash report deleted.',
     'mt.core.none': 'No crash report stored.',
-    'err.ota_in_progress': 'An update is already in progress',
+    'err.ota_in_progress': 'An update is already in progress', 'err.ota_unconfirmed': 'The last update is still being checked. Please try again in a minute.',
     'err.no_ota_partition': 'No update partition available', 'err.invalid_size': 'Invalid file size', 'err.transfer_aborted': 'Transfer aborted',
     'err.not_esp_image': 'This is not a firmware file', 'err.wrong_chip': 'Firmware is for a different chip', 'err.wrong_variant': 'Firmware is for a module with a different flash size (variant N8R8/N16R8/N32R8)',
     'err.no_app_desc': 'Firmware file is incomplete', 'err.wrong_project': 'Firmware is for a different device',

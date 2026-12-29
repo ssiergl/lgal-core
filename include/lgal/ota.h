@@ -44,6 +44,8 @@
 // Flow: ask guard (e.g. "no actuator running") -> lock the device ->
 // check header (chip, flash size, project name, board) -> write to inactive slot ->
 // verify image -> switch boot partition -> reboot.
+// While the running image is not confirmed yet, the inactive slot holds the firmware to go
+// back to: another update is refused with 409 ota_unconfirmed until then.
 // The new image starts as PENDING_VERIFY and is marked valid after
 // CONFIG_LGAL_OTA_CONFIRM_DELAY_S of stable runtime once the health check
 // passes; while it fails, it is repeated for CONFIG_LGAL_OTA_CONFIRM_WAIT_S
@@ -99,7 +101,7 @@ const char* running_version();
 void set_change_hook(std::function<void()> hook);
 // Installs the newer release of the update source in the background
 // (source e.g. "api"). nullptr = started; otherwise "no_source",
-// "ota_in_progress", "no_ota_partition", "no_memory" or "guard" (*reason).
+// "ota_in_progress", "ota_unconfirmed", "no_ota_partition", "no_memory" or "guard" (*reason).
 const char* start_release_install(const char* source, std::string* reason = nullptr);
 
 enum class State : uint8_t { Idle, Running, Failed, Rebooting };
@@ -114,8 +116,8 @@ Status status();
 
 // Starts an update from url in the background (source e.g. "api").
 // nullptr = started; otherwise "invalid_url", "http_not_allowed",
-// "ota_in_progress", "no_ota_partition", "no_memory" or "guard" (then
-// *reason holds the guard's code).
+// "ota_in_progress", "ota_unconfirmed", "no_ota_partition", "no_memory" or
+// "guard" (then *reason holds the guard's code).
 const char* start_url(const char* url, const char* source, std::string* reason = nullptr);
 
 esp_err_t register_handlers(httpd_handle_t server);
