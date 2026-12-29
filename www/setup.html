@@ -608,39 +608,6 @@ zh: {
   "err.too_many_attempts": "尝试次数过多 – 请稍候",
 },
 });
-// Time zones: IANA names (for the browser's zone) -> POSIX rule. One entry per rule: the stored
-// rule is all the device knows, so the page finds the entry again by it.
-const ZONES=[
- ['UTC','UTC0',['Etc/UTC','UTC']],
- ['Europe/London, Dublin','GMT0BST,M3.5.0/1,M10.5.0',['Europe/London','Europe/Dublin','Europe/Guernsey','Europe/Jersey','Europe/Isle_of_Man']],
- ['Europe/Lisbon','WET0WEST,M3.5.0/1,M10.5.0',['Europe/Lisbon','Atlantic/Canary','Atlantic/Madeira']],
- ['Europe/Berlin, Vienna, Zurich, Paris, Rome, Madrid …','CET-1CEST,M3.5.0,M10.5.0/3',['Europe/Berlin','Europe/Vienna','Europe/Zurich','Europe/Paris','Europe/Rome','Europe/Madrid','Europe/Amsterdam','Europe/Brussels','Europe/Luxembourg','Europe/Copenhagen','Europe/Oslo','Europe/Stockholm','Europe/Warsaw','Europe/Prague','Europe/Budapest','Europe/Bratislava','Europe/Ljubljana','Europe/Zagreb','Europe/Belgrade','Europe/Vaduz','Europe/Monaco','Europe/Malta','Europe/Andorra','Europe/San_Marino','Europe/Vatican','Europe/Busingen','Europe/Gibraltar','Europe/Sarajevo','Europe/Skopje','Europe/Podgorica','Europe/Tirane','Arctic/Longyearbyen']],
- ['Europe/Helsinki, Athens, Kyiv, Bucharest …','EET-2EEST,M3.5.0/3,M10.5.0/4',['Europe/Helsinki','Europe/Athens','Europe/Kyiv','Europe/Kiev','Europe/Bucharest','Europe/Sofia','Europe/Riga','Europe/Tallinn','Europe/Vilnius','Europe/Mariehamn','Asia/Nicosia','Europe/Nicosia']],
- ['Europe/Istanbul','<+03>-3',['Europe/Istanbul','Asia/Istanbul']],
- ['Europe/Moscow','MSK-3',['Europe/Moscow','Europe/Simferopol']],
- ['Asia/Dubai','<+04>-4',['Asia/Dubai','Asia/Muscat']],
- ['Asia/Kolkata','IST-5:30',['Asia/Kolkata','Asia/Calcutta']],
- ['Asia/Bangkok, Jakarta','<+07>-7',['Asia/Bangkok','Asia/Jakarta','Asia/Ho_Chi_Minh','Asia/Saigon']],
- ['Asia/Singapore, Kuala Lumpur','<+08>-8',['Asia/Singapore','Asia/Kuala_Lumpur','Asia/Manila']],
- ['Asia/Shanghai, Hong Kong, Taipei','CST-8',['Asia/Shanghai','Asia/Hong_Kong','Asia/Taipei','Asia/Macau']],
- ['Asia/Tokyo, Seoul','JST-9',['Asia/Tokyo','Asia/Seoul']],
- ['Australia/Perth','AWST-8',['Australia/Perth']],
- ['Australia/Adelaide','ACST-9:30ACDT,M10.1.0,M4.1.0/3',['Australia/Adelaide','Australia/Broken_Hill']],
- ['Australia/Brisbane','AEST-10',['Australia/Brisbane','Australia/Lindeman']],
- ['Australia/Sydney, Melbourne','AEST-10AEDT,M10.1.0,M4.1.0/3',['Australia/Sydney','Australia/Melbourne','Australia/Canberra','Australia/Hobart']],
- ['Pacific/Auckland','NZST-12NZDT,M9.5.0,M4.1.0/3',['Pacific/Auckland']],
- ['Africa/Johannesburg','SAST-2',['Africa/Johannesburg']],
- ['America/Sao_Paulo','<-03>3',['America/Sao_Paulo','America/Argentina/Buenos_Aires','America/Buenos_Aires']],
- ['America/New_York, Toronto','EST5EDT,M3.2.0,M11.1.0',['America/New_York','America/Toronto','America/Detroit','America/Indiana/Indianapolis']],
- ['America/Winnipeg','EST5',['America/Winnipeg']],
- ['America/Chicago','CST6CDT,M3.2.0,M11.1.0',['America/Chicago']],
- ['America/Edmonton','CST6',['America/Edmonton']],
- ['America/Denver','MST7MDT,M3.2.0,M11.1.0',['America/Denver','America/Boise']],
- ['America/Vancouver, Phoenix','MST7',['America/Vancouver','America/Phoenix']],
- ['America/Los_Angeles','PST8PDT,M3.2.0,M11.1.0',['America/Los_Angeles']],
- ['America/Anchorage','AKST9AKDT,M3.2.0,M11.1.0',['America/Anchorage']],
- ['Pacific/Honolulu','HST10',['Pacific/Honolulu']],
-];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -674,7 +641,7 @@ function updNext(){
   const k=STEPS[step];
   $('next').textContent=t(k==='done'?'done.btn':'next');
   $('next').hidden=done;
-  $('next').disabled=(k==='pw'&&!S.password_set)||(k==='net'&&!(NS&&NS.active!=='none'));
+  $('next').disabled=(k==='pw'&&!S.password_set)||(k==='net'&&!(NS&&NS.active!=='none'))||(k==='time'&&!T);
   $('nav').hidden=$('back').hidden&&$('next').hidden;
 }
 
@@ -724,15 +691,22 @@ $('wtest').onclick=async()=>{
   }catch(e){msg('net_msg',e.message)}finally{$('wtest').disabled=false;netStatus()}
 };
 // 4 time
-function buildZones(){
-  $('tz').innerHTML=ZONES.map((z,i)=>`<option value="${i}">${esc(z[0])}</option>`).join('')+`<option value="c">${t('time.custom')}</option>`;
+let Z=null,zoneTry=0;  // the zones of the settings page
+async function loadZones(){
+  for(let n=0;!Z;n++){
+    // a browser may keep a failed import: the next try needs another address
+    try{Z=await import('./ui/core/lib/zones.js'+(zoneTry?'?'+zoneTry:''))}
+    catch(e){zoneTry++;if(n===3)throw e;await sleep(1000)}
+  }
 }
 $('tz').onchange=()=>{$('tzc_box').hidden=$('tz').value!=='c'};
 async function loadTime(){
-  try{T=await api('GET','api/v1/system/time')}catch(e){msg('time_msg',e.message);return}
-  let i=ZONES.findIndex(z=>z[1]===T.timezone);
-  if(!S.completed){  // first setup: suggest the browser's zone
-    const b=(Intl.DateTimeFormat().resolvedOptions().timeZone)||'';const k=ZONES.findIndex(z=>z[2].includes(b));if(k>=0)i=k}
+  T=null;let now;
+  try{await loadZones();now=await api('GET','api/v1/system/time')}catch(e){msg('time_msg',e.message);return}
+  T=now;$('time_msg').textContent='';updNext();
+  $('tz').innerHTML=Z.ZONES.map((z,i)=>`<option value="${i}">${esc(z[0])}</option>`).join('')+`<option value="c">${t('time.custom')}</option>`;
+  let i=Z.zoneIndex(T.timezone);
+  if(!S.completed){const k=Z.browserZone();if(k>=0)i=k}  // first setup: suggest the browser's zone
   $('tz').value=i>=0?String(i):'c';$('tzc').value=i>=0?'':T.timezone;$('tzc_box').hidden=i>=0;
   $('ntp').value=T.ntp_server;
   $('timest').innerHTML=T.valid?t('time.now',{t:esc(T.local)}):`<span class="warn">${t('time.none')}</span>`;
@@ -740,7 +714,7 @@ async function loadTime(){
   $('usebr_box').hidden=T.valid&&off<120;$('usebr').checked=!T.valid||off>=120;
 }
 async function saveTime(){
-  const b={timezone:$('tz').value==='c'?$('tzc').value.trim():ZONES[+$('tz').value][1],ntp_server:$('ntp').value.trim()};
+  const b={timezone:$('tz').value==='c'?$('tzc').value.trim():Z.ZONES[+$('tz').value][1],ntp_server:$('ntp').value.trim()};
   if(!$('usebr_box').hidden&&$('usebr').checked)b.utc=Math.floor(Date.now()/1000);
   await api('PUT','api/v1/system/time',b);
 }
@@ -763,7 +737,7 @@ $('next').onclick=async()=>{
   if(k==='done'){complete();return}
   show(step+1);
 };
-function build(){buildLangs();buildZones();i18n.apply();if(S)show(step)}
+function build(){buildLangs();i18n.apply();if(S)show(step)}
 i18n.onChange(build);
 // Steps 1 and 2 work without sign-in. Once an admin password exists the wizard needs a
 // session; after the first sign-in it goes on with the network.

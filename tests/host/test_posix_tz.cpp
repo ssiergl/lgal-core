@@ -83,12 +83,12 @@ static void test_tz() {
     CHECK(!tz::parse("CET-1CEST,M3.5.0", &z) && !tz::parse("CET", &z) && !tz::parse("CET-1CEST,M3.5.0,M10.5.0x", &z));
 }
 
-// The setup wizard stores the rule of the chosen entry (www/setup.html, ZONES: one line each,
+// The pages store the rule of the chosen entry (www/ui/lib/zones.js, ZONES: one line each,
 // ['label','rule',[names…]]): the device must take every one of them
-static void test_wizard_zones() {
-    std::ifstream f("www/setup.html");
+static void test_zone_list() {
+    std::ifstream f("www/ui/lib/zones.js");
     std::string line;
-    while (std::getline(f, line) && line.rfind("const ZONES=[", 0) != 0) {
+    while (std::getline(f, line) && line.rfind("export const ZONES = [", 0) != 0) {
     }
     int zones = 0;
     while (std::getline(f, line) && line != "];") {
@@ -98,7 +98,7 @@ static void test_wizard_zones() {
         const std::string rule = line.substr(from + 3, to - from - 3);
         tz::Zone z;
         const bool ok = tz::parse(rule.c_str(), &z);
-        if (!ok) std::printf("  the wizard offers %s\n", rule.c_str());
+        if (!ok) std::printf("  the pages offer %s\n", rule.c_str());
         CHECK(ok);
         ++zones;
     }
@@ -108,7 +108,7 @@ static void test_wizard_zones() {
 int main() {
     test_civil();
     test_tz();
-    test_wizard_zones();
+    test_zone_list();
     std::printf("Calendar and time zones: %d checks, %d failures\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

@@ -88,9 +88,10 @@ idf_component_register(
         lwip
 )
 
-# Files of the web pages (lgal/webfiles.h), packed into one block: the shared design and the icons,
-# for a device with a web UI (CONFIG_LGAL_WEB_UI_DIR) also the start page and the shared modules
-# (www/ui, served as core/), its own files and the license texts it shows
+# Files of the web pages (lgal/webfiles.h), packed into one block: the shared design, the icons and
+# the time zones of the setup wizard, for a device with a web UI (CONFIG_LGAL_WEB_UI_DIR) also the
+# start page and the shared modules (www/ui, served as core/), its own files and the license texts
+# it shows
 idf_build_get_property(python PYTHON)
 idf_build_get_property(project_dir PROJECT_DIR)
 set(pack "${COMPONENT_DIR}/tools/pack_web.py")
@@ -100,9 +101,10 @@ set(reef "${brand}/web/reef.js")
 set(logo "${brand}/logo/lgal-plaque.svg")
 set(icon "${COMPONENT_DIR}/www/icon.svg")
 set(touch_icon "${COMPONENT_DIR}/www/apple-touch-icon.png")
+set(zones "${COMPONENT_DIR}/www/ui/lib/zones.js")
 set(web_files "lgal.css=${css}" "lib/reef.js=${reef}" "logo.svg=${logo}" "icon.svg=${icon}"
-              "apple-touch-icon.png=${touch_icon}")
-set(web_sources "${css}" "${reef}" "${logo}" "${icon}" "${touch_icon}")
+              "apple-touch-icon.png=${touch_icon}" "core/lib/zones.js=${zones}")
+set(web_sources "${css}" "${reef}" "${logo}" "${icon}" "${touch_icon}" "${zones}")
 if(CONFIG_LGAL_WEB_UI_DIR)
     get_filename_component(web_ui "${CONFIG_LGAL_WEB_UI_DIR}" ABSOLUTE BASE_DIR "${project_dir}")
     set(gpl "${COMPONENT_DIR}/LICENSE")

@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Time zones for the time settings: label, POSIX rule, IANA names (to suggest the browser's zone).
-// Same list as in the setup wizard (www/setup.html).
+// Time zones for the time settings and the setup wizard (www/setup.html): label, POSIX rule, IANA
+// names (to suggest the browser's zone). One entry per rule: the stored rule is all the device
+// knows, so the page finds the entry again by it.
 export const ZONES = [
   ['UTC','UTC0',['Etc/UTC','UTC']],
   ['Europe/London, Dublin','GMT0BST,M3.5.0/1,M10.5.0',['Europe/London','Europe/Dublin','Europe/Guernsey','Europe/Jersey','Europe/Isle_of_Man']],

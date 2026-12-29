@@ -26,6 +26,8 @@ every version has a tag `v<version>`.
 - `ota_upload.py` and `ap_password.py` ask for the admin password, the API key or the device secret
   without showing it. On the command line, as the help suggested until now, such a value stays in the
   history of the shell; that still works, and so do `LGAL_API_KEY` and `LGAL_PASSWORD`.
+- The setup wizard takes its time zones from the list of the settings page (`www/ui/lib/zones.js`)
+  instead of a copy of its own. Every device serves that file, also one without a web UI.
 - The managed component `espressif/mdns` is held at `^1.16.1` like the others are at theirs. Until
   now any version was allowed, so the next major one could have come in unnoticed.
 

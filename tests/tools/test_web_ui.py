@@ -36,14 +36,16 @@ def test_relative_addresses():
                           page.read_text(encoding="utf-8")) == [], page
 
 
-def test_time_zones_match_the_setup_wizard():
-    """The settings page and the setup wizard offer the same time zones; the page finds the entry of a
-    rule and of the browser's zone, so each stands in the list once"""
-    row = re.compile(r"\['([^']+)',\s*'([^']+)',\s*\[([^\]]*)\]\]")
-    own = row.findall(MODULES["lib/zones.js"])
-    assert len(own) > 25 and own == row.findall((WWW / "setup.html").read_text(encoding="utf-8"))
+def test_time_zones():
+    """The settings page and the setup wizard offer the same time zones, in every device; the pages
+    find the entry of a rule and of the browser's zone, so each stands in the list once"""
+    own = re.findall(r"\['([^']+)',\s*'([^']+)',\s*\[([^\]]*)\]\]", MODULES["lib/zones.js"])
     names = [n for _, _, iana in own for n in iana.split(",")]
+    assert len(own) > 25
     assert len(set(names)) == len(names) and len({rule for _, rule, _ in own}) == len(own)
+    assert "import('./ui/core/lib/zones.js'" in (WWW / "setup.html").read_text(encoding="utf-8")
+    always = (TOOLS.parent / "CMakeLists.txt").read_text(encoding="utf-8").split("if(CONFIG_LGAL_WEB_UI_DIR)")[0]
+    assert '"core/lib/zones.js=${zones}"' in always  # the wizard is there without a web UI too
 
 
 def test_import_map():
