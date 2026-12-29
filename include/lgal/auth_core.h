@@ -146,16 +146,29 @@ struct ApiKey {
 
 struct KeyStore {
     uint32_t version = 1;
-    uint32_t reserved = 0;
+    // Access of the keys, two bits per slot: 0 full, 1 control, 2 read. Keys of older versions have
+    // 0 here and keep everything; an older version ignores it, so there every key has full access.
+    uint32_t access = 0;
     ApiKey keys[kMaxKeys] = {};
 };
+static_assert(sizeof(KeyStore) == 264);  // in NVS and in backups
+
+// What a key may do, each step including the ones before it:
+//   Read     look at everything except the engineering area and the crash report
+//   Control  use the device: everything else that has no higher need
+//   Full     also what decides how the device is reached and what runs on it: network, MQTT
+//            broker, firmware files, update channel, crash report, engineering area
+enum class Access : uint8_t { Read, Control, Full };
+const char* access_name(Access a);                 // "read", "control", "full"
+bool parse_access(const char* name, Access* out);  // false: no such name
 
 // Adds a key; out receives the plain key (only time it is known).
 // Returns the slot or -1 ("no free slot" or invalid name).
-int add_key(KeyStore& s, const char* name, const uint8_t random[kTokenRandom], int64_t created_utc,
+int add_key(KeyStore& s, const char* name, const uint8_t random[kTokenRandom], int64_t created_utc, Access access,
             char out[kKeyChars + 1]);
 // Slot of a presented key, -1 if unknown
 int find_key(const KeyStore& s, const char* key);
+Access key_access(const KeyStore& s, int slot);  // Read if there is no such key
 bool remove_key(KeyStore& s, int slot);
 int key_count(const KeyStore& s);
 

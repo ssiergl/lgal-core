@@ -270,7 +270,7 @@ esp_err_t post_factory_reset(httpd_req_t* req) {
 }
 
 esp_err_t get_coredump(httpd_req_t* req) {
-    if (!http::authorize(req)) return ESP_OK;
+    if (!http::authorize_full(req)) return ESP_OK;
     size_t addr = 0, size = 0;
     if (esp_core_dump_image_check() != ESP_OK || esp_core_dump_image_get(&addr, &size) != ESP_OK) {
         return http::send_error(req, "404 Not Found", "no_coredump", "No coredump stored");
@@ -289,7 +289,7 @@ esp_err_t get_coredump(httpd_req_t* req) {
 }
 
 esp_err_t delete_coredump(httpd_req_t* req) {
-    if (!http::authorize(req)) return ESP_OK;
+    if (!http::authorize_full(req)) return ESP_OK;
     esp_core_dump_image_erase();
     return http::send_json(req, "{\"status\":\"deleted\"}");
 }

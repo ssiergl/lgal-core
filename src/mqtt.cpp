@@ -415,7 +415,7 @@ esp_err_t get_mqtt(httpd_req_t* req) {
 }
 
 esp_err_t put_mqtt(httpd_req_t* req) {
-    if (!http::authorize(req)) return ESP_OK;
+    if (!http::authorize_full(req)) return ESP_OK;
     std::string text;
     JsonReader doc;
     JsonToken tok[32];
@@ -441,7 +441,7 @@ esp_err_t put_mqtt(httpd_req_t* req) {
 }
 
 esp_err_t put_ca(httpd_req_t* req) {
-    if (!http::authorize(req)) return ESP_OK;
+    if (!http::authorize_full(req)) return ESP_OK;
     std::string pem;
     if (!http::read_body(req, mqttcfg::kCaMax - 1, &pem)) return ESP_OK;
     if (const char* e = set_ca(pem.data(), pem.size())) {
@@ -454,7 +454,7 @@ esp_err_t put_ca(httpd_req_t* req) {
 }
 
 esp_err_t delete_ca(httpd_req_t* req) {
-    if (!http::authorize(req)) return ESP_OK;
+    if (!http::authorize_full(req)) return ESP_OK;
     if (const char* e = clear_ca()) {
         const bool in_use = std::strcmp(e, "ca_in_use") == 0;
         return http::send_error(req, in_use ? "409 Conflict" : "500 Internal Server Error", e,

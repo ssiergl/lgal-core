@@ -237,7 +237,35 @@ bool name_ok(const char* name) {
 }
 }  // namespace
 
-int add_key(KeyStore& s, const char* name, const uint8_t random[kTokenRandom], int64_t created_utc,
+namespace {
+constexpr const char* kAccessNames[] = {"read", "control", "full"};
+constexpr uint32_t kAccessBits = 3;
+
+// Stored the other way round: 0, the value of keys from before there were steps, is Full
+void store_access(KeyStore& s, int slot, Access a) {
+    const uint32_t v = static_cast<uint32_t>(Access::Full) - static_cast<uint32_t>(a);
+    s.access = (s.access & ~(kAccessBits << (2 * slot))) | v << (2 * slot);
+}
+}  // namespace
+
+const char* access_name(Access a) { return kAccessNames[static_cast<int>(a)]; }
+
+bool parse_access(const char* name, Access* out) {
+    for (int i = 0; i < 3; ++i)
+        if (name && std::strcmp(name, kAccessNames[i]) == 0) {
+            *out = static_cast<Access>(i);
+            return true;
+        }
+    return false;
+}
+
+Access key_access(const KeyStore& s, int slot) {
+    if (slot < 0 || slot >= kMaxKeys || !s.keys[slot].name[0]) return Access::Read;
+    const uint32_t v = s.access >> (2 * slot) & kAccessBits;
+    return v == 0 ? Access::Full : v == 1 ? Access::Control : Access::Read;
+}
+
+int add_key(KeyStore& s, const char* name, const uint8_t random[kTokenRandom], int64_t created_utc, Access access,
             char out[kKeyChars + 1]) {
     if (!name_ok(name)) return -1;
     int slot = -1;
@@ -251,6 +279,7 @@ int add_key(KeyStore& s, const char* name, const uint8_t random[kTokenRandom], i
     std::strncpy(k.name, name, kKeyNameLen - 1);
     crypto::sha256(out, kKeyChars, k.hash);
     k.created = created_utc;
+    store_access(s, slot, access);
     return slot;
 }
 
@@ -267,6 +296,7 @@ int find_key(const KeyStore& s, const char* key) {
 bool remove_key(KeyStore& s, int slot) {
     if (slot < 0 || slot >= kMaxKeys || !s.keys[slot].name[0]) return false;
     std::memset(&s.keys[slot], 0, sizeof(ApiKey));
+    store_access(s, slot, Access::Full);  // 0 as in an unused store
     return true;
 }
 

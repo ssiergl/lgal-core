@@ -28,6 +28,10 @@ addCore({
     'ac.keys.delete': 'Delete', 'ac.keys.once': 'Copy the key now – it is shown only once:', 'ac.keys.copy': 'Copy', 'ac.keys.copied': 'Copied',
     'ac.keys.copyfail': 'Could not copy – please select the key and copy it by hand.',
     'ac.keys.done': 'Done', 'ac.keys.deleted': 'Key "{n}" deleted.',
+    'ac.access': 'What the new key may do',
+    'ac.access.read': 'Read only', 'ac.access.read.hint': 'Sees all values, changes nothing.',
+    'ac.access.control': 'Control', 'ac.access.control.hint': 'Operates the device, restarts it and installs its updates. Enough for Home Assistant.',
+    'ac.access.full': 'Everything', 'ac.access.full.hint': 'Also changes network, MQTT and the update channel and uploads firmware files.',
     'err.wrong_password': 'Wrong password', 'err.too_many_attempts': 'Too many attempts – please wait',
     'err.password_too_short': 'At least 8 characters', 'err.password_too_long': 'At most 64 characters',
     'err.too_many_keys': 'All key slots are in use',
@@ -83,9 +87,12 @@ function PasswordForm({ set, onDone }) {
   </form>`;
 }
 
+const ACCESS = ['read', 'control', 'full'];   // auth::Access; each may do what the ones before it may
+
 function KeysCard() {
   const [k, setK] = useState(null);
   const [name, setName] = useState('');
+  const [access, setAccess] = useState('control');
   const [fresh, setFresh] = useState(null);   // {name, key} shown once
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -102,8 +109,8 @@ function KeysCard() {
     e.preventDefault();
     setBusy(true);
     msg.clear();
-    api('POST', 'api/v1/auth/keys', { name: name.trim() })
-      .then(j => { setFresh({ name: j.name, key: j.key }); setCopied(false); setName(''); load(); })
+    api('POST', 'api/v1/auth/keys', { name: name.trim(), access })
+      .then(j => { setFresh({ name: j.name, key: j.key }); setCopied(false); setName(''); setAccess('control'); load(); })
       .catch(e => msg.err(e))
       .finally(() => setBusy(false));
   };
@@ -116,7 +123,7 @@ function KeysCard() {
   return html`<section class="card">
     ${head}
     ${k.keys.length ? html`<ul class="keys">${k.keys.map(x => html`<li key=${x.slot}>
-        <b>${x.name}</b>${x.created > 0 && html`<span class="small mut">${t('ac.keys.created', { d: date(x.created) })}</span>`}
+        <span><b>${x.name}</b><span class="small mut">${[t('ac.access.' + x.access), x.created > 0 && t('ac.keys.created', { d: date(x.created) })].filter(Boolean).join(' · ')}</span></span>
         <button type="button" class="ghost" onClick=${() => del(x)}>${t('ac.keys.delete')}</button></li>`)}</ul>`
       : html`<p class="small mut">${t('ac.keys.none')}</p>`}
     ${fresh && html`<div class="newkey" role="status">
@@ -126,9 +133,15 @@ function KeysCard() {
         <button type="button" onClick=${() => copy(fresh.key).then(() => { msg.clear(); setCopied(true); }).catch(() => msg.err(t('ac.keys.copyfail')))}>${copied ? t('ac.keys.copied') : t('ac.keys.copy')}</button>
         <button type="button" class="sec" onClick=${() => setFresh(null)}>${t('ac.keys.done')}</button>
       </div></div>`}
-    <form class="row nowrap savebar" novalidate onSubmit=${create}>
-      <input aria-label=${t('ac.keys.name')} placeholder=${t('ac.keys.name')} maxlength="23" autocomplete="off"
-        value=${name} disabled=${full} onInput=${e => setName(e.target.value)}/>
+    <form class="savebar" novalidate onSubmit=${create}>
+      <div class="row nowrap">
+        <input aria-label=${t('ac.keys.name')} placeholder=${t('ac.keys.name')} maxlength="23" autocomplete="off"
+          value=${name} disabled=${full} onInput=${e => setName(e.target.value)}/>
+        <select aria-label=${t('ac.access')} value=${access} disabled=${full} onChange=${e => setAccess(e.target.value)}>
+          ${ACCESS.map(a => html`<option key=${a} value=${a}>${t('ac.access.' + a)}</option>`)}
+        </select>
+      </div>
+      <p class="small mut">${t('ac.access.' + access + '.hint')}</p>
       <button type="submit" disabled=${busy || full || !name.trim()}>${t('ac.keys.add')}</button>
     </form>
     ${full && html`<p class="small mut">${t('ac.keys.full', { n: k.max })}</p>`}

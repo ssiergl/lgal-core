@@ -117,7 +117,7 @@ esp_err_t get_settings(httpd_req_t* req) {
 }
 
 esp_err_t put_settings(httpd_req_t* req) {
-    if (!http::authorize(req)) return ESP_OK;
+    if (!http::authorize_full(req)) return ESP_OK;
     Body b;
     if (!read_body(req, &b)) return ESP_OK;
     netcfg::Config c = net::config();
@@ -155,7 +155,7 @@ esp_err_t get_scan(httpd_req_t* req) {
 }
 
 esp_err_t post_test(httpd_req_t* req) {
-    if (!http::authorize(req)) return ESP_OK;
+    if (!http::authorize_full(req)) return ESP_OK;
     Body b;
     if (!read_body(req, &b)) return ESP_OK;
     const JsonValue root = b.doc.root();

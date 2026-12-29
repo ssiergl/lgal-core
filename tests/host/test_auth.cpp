@@ -326,7 +326,7 @@ static void test_keys() {
     uint8_t r[20];
     for (int i = 0; i < 20; ++i) r[i] = static_cast<uint8_t>(i);
     char key[auth::kKeyChars + 1];
-    const int slot = auth::add_key(ks, "Home Assistant", r, 1793968215, key);
+    const int slot = auth::add_key(ks, "Home Assistant", r, 1793968215, auth::Access::Full, key);
     CHECK(slot == 0 && std::strcmp(key, "lgal_aaaqeayeaudaocajbifqydiob4ibceqt") == 0);
     CHECK(hex(ks.keys[0].hash, 32) == "d64986b20d35459cde3a498b909d2c3c72cad9e99ebe94a14f87ca1a16d7023d");
     CHECK(std::strcmp(ks.keys[0].name, "Home Assistant") == 0 && ks.keys[0].created == 1793968215);
@@ -338,25 +338,63 @@ static void test_keys() {
     CHECK(auth::find_key(ks, key + 5) < 0);            // without prefix
     CHECK(auth::find_key(ks, "lgal_") < 0 && auth::find_key(ks, nullptr) < 0);
 
-    CHECK(auth::add_key(ks, "", r, 0, other) < 0);
-    CHECK(auth::add_key(ks, std::string(24, 'n').c_str(), r, 0, other) < 0);
-    CHECK(auth::add_key(ks, "tab\there", r, 0, other) < 0);
+    CHECK(auth::add_key(ks, "", r, 0, auth::Access::Full, other) < 0);
+    CHECK(auth::add_key(ks, std::string(24, 'n').c_str(), r, 0, auth::Access::Full, other) < 0);
+    CHECK(auth::add_key(ks, "tab\there", r, 0, auth::Access::Full, other) < 0);
     char k2[auth::kKeyChars + 1], k3[auth::kKeyChars + 1], k4[auth::kKeyChars + 1];
     rnd(r, 7);
-    CHECK(auth::add_key(ks, "App", r, 0, k2) == 1);
+    CHECK(auth::add_key(ks, "App", r, 0, auth::Access::Full, k2) == 1);
     rnd(r, 8);
-    CHECK(auth::add_key(ks, std::string(23, 'n').c_str(), r, 0, k3) == 2);
+    CHECK(auth::add_key(ks, std::string(23, 'n').c_str(), r, 0, auth::Access::Full, k3) == 2);
     rnd(r, 9);
-    CHECK(auth::add_key(ks, "Script", r, 0, k4) == 3);
+    CHECK(auth::add_key(ks, "Script", r, 0, auth::Access::Full, k4) == 3);
     rnd(r, 10);
-    CHECK(auth::add_key(ks, "Fifth", r, 0, other) < 0 && auth::key_count(ks) == 4);
+    CHECK(auth::add_key(ks, "Fifth", r, 0, auth::Access::Full, other) < 0 && auth::key_count(ks) == 4);
     CHECK(auth::find_key(ks, k3) == 2 && auth::find_key(ks, k4) == 3);
 
     CHECK(auth::remove_key(ks, 1) && !auth::remove_key(ks, 1) && !auth::remove_key(ks, 9));
     CHECK(auth::find_key(ks, k2) < 0 && auth::key_count(ks) == 3);
     rnd(r, 11);
-    CHECK(auth::add_key(ks, "New", r, 0, other) == 1);  // reuses the free slot
+    CHECK(auth::add_key(ks, "New", r, 0, auth::Access::Full, other) == 1);  // reuses the free slot
     CHECK(auth::find_key(ks, other) == 1 && auth::find_key(ks, key) == 0);
+}
+
+static void test_key_access() {
+    using auth::Access;
+    auth::KeyStore ks;
+    uint8_t r[20];
+    char key[auth::kKeyChars + 1];
+    const Access want[auth::kMaxKeys] = {Access::Control, Access::Read, Access::Full, Access::Read};
+    for (int i = 0; i < auth::kMaxKeys; ++i) {
+        rnd(r, 20 + i);
+        CHECK(auth::add_key(ks, "Key", r, 0, want[i], key) == i);
+    }
+    for (int i = 0; i < auth::kMaxKeys; ++i) CHECK(auth::key_access(ks, i) == want[i]);
+    CHECK(ks.access == (1U | 2U << 2 | 0U << 4 | 2U << 6));  // as stored
+    CHECK(Access::Read < Access::Control && Access::Control < Access::Full);
+
+    // deleting one leaves the others alone, and the next key in its slot gets nothing from it
+    CHECK(auth::remove_key(ks, 1) && ks.access == (1U | 2U << 6));
+    CHECK(auth::key_access(ks, 1) == Access::Read);
+    rnd(r, 30);
+    CHECK(auth::add_key(ks, "New", r, 0, Access::Control, key) == 1);
+    CHECK(auth::key_access(ks, 1) == Access::Control && auth::key_access(ks, 0) == Access::Control);
+    CHECK(auth::key_access(ks, 2) == Access::Full && auth::key_access(ks, 3) == Access::Read);
+
+    // keys of a version without steps keep everything; a value nobody writes allows the least
+    ks.access = 0;
+    for (int i = 0; i < auth::kMaxKeys; ++i) CHECK(auth::key_access(ks, i) == Access::Full);
+    ks.access = ~0U;
+    for (int i = 0; i < auth::kMaxKeys; ++i) CHECK(auth::key_access(ks, i) == Access::Read);
+    CHECK(auth::key_access(ks, -1) == Access::Read && auth::key_access(ks, auth::kMaxKeys) == Access::Read);
+
+    for (const Access a : {Access::Read, Access::Control, Access::Full}) {
+        Access back = a == Access::Read ? Access::Full : Access::Read;
+        CHECK(auth::parse_access(auth::access_name(a), &back) && back == a);
+    }
+    Access a = Access::Control;
+    CHECK(!auth::parse_access("admin", &a) && !auth::parse_access("", &a) && !auth::parse_access(nullptr, &a));
+    CHECK(a == Access::Control && std::strcmp(auth::access_name(a), "control") == 0);
 }
 
 // ClientAddr::from_ipv4 takes the bytes in network order; for the throttle any number will do
@@ -545,6 +583,7 @@ int main() {
     test_engineering();
     std::printf("Auth: API keys\n");
     test_keys();
+    test_key_access();
     std::printf("Auth: client addresses\n");
     test_client_addr();
     std::printf("Auth: login throttling\n");

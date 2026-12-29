@@ -33,9 +33,15 @@ bool same_origin(httpd_req_t* req);
 // sent and false is returned; the handler must then return ESP_OK immediately. Before the
 // first setup is completed, addresses outside the setup (setup_core.h) get 409
 // "setup_required" (pages: a redirect to /setup).
+// An API key may read with every access (GET, HEAD); all other methods change something and
+// need "control", else 403 "key_not_allowed".
 bool authorize(httpd_req_t* req);
-// Same for the engineering area: 403 "engineering_locked" if the
-// session has not unlocked it, for pages too (signing in does not unlock it).
+// Same for what decides how the device is reached and what runs on it (network, MQTT broker,
+// firmware, crash report): an API key needs "full", whatever the method.
+bool authorize_full(httpd_req_t* req);
+// Same for the engineering area, where an API key needs "full" as well: 403
+// "engineering_locked" if the session has not unlocked it, for pages too (signing in does not
+// unlock it).
 bool authorize_engineering(httpd_req_t* req);
 // Address of the client, all zero if unknown
 ClientAddr client_addr(httpd_req_t* req);

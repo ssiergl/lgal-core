@@ -18,9 +18,9 @@ and keeps its history from there.
   with captive portal, mDNS.
 - **Clock:** time via NTP, a DS3231 module on the I²C bus that keeps it without a network and
   whose drift is trimmed, time zones with summer time.
-- **Web server:** HTTP API with sign-in (admin password, API keys, engineering area),
-  WebSocket, the maintenance, setup and login pages with their translations and the shared
-  design of the brand repository.
+- **Web server:** HTTP API with sign-in (admin password, API keys for reading, control or
+  everything, engineering area), WebSocket, the maintenance, setup and login pages with their
+  translations and the shared design of the brand repository.
 - **Web UI:** the frame for the pages of a device: header with the menu and the switch between
   Simple and Pro, messages, dialogs, languages, live data, and the pages for everything the core
   does: settings, maintenance with updates and factory reset, access to the engineering area

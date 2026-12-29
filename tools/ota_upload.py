@@ -6,15 +6,15 @@
 
 Usage:
     tools/ota_upload.py lgal-doser-eeff.local            # asks for the admin password
-    tools/ota_upload.py lgal-doser-eeff.local --key      # asks for an API key
+    tools/ota_upload.py lgal-doser-eeff.local --key      # asks for an API key with full access
     tools/ota_upload.py 192.168.1.50 --bin build/<project>.bin
 
 Without --bin it takes the image of the last build in the build/ folder of the
 device repository.
 
-Login: the admin password or an API key (created in the web UI settings). The
-script asks for it without showing it; for scripts it takes LGAL_API_KEY or
-LGAL_PASSWORD from the environment. A value right after --key or --password
+Login: the admin password or an API key that may do everything (created in the
+web UI settings). The script asks for it without showing it; for scripts it
+takes LGAL_API_KEY or LGAL_PASSWORD from the environment. A value right after --key or --password
 works too, but stays in the history of the shell and shows in the list of
 processes. The device password from the label never signs in: on a new device
 choose the admin password in the setup wizard first (steps 1 and 2,

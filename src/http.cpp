@@ -67,9 +67,12 @@ void redirect_login(httpd_req_t* req) {
     httpd_resp_send(req, nullptr, 0);
 }
 
-bool deny(httpd_req_t* req, auth::Result r) {
+bool deny(httpd_req_t* req, auth::Result r, auth::Access need) {
     if (r == auth::Result::Throttled) {
         send_error(req, "429 Too Many Requests", "too_many_attempts", "Too many failed attempts");
+    } else if (r == auth::Result::KeyNotAllowed) {
+        send_error(req, "403 Forbidden", "key_not_allowed",
+                   need == auth::Access::Full ? "Needs an API key with full access" : "This API key may only read");
     } else if (r == auth::Result::EngineeringLocked) {
         // also in a browser: the session is signed in already, so the sign-in page would send it
         // straight back here
@@ -118,6 +121,8 @@ esp_err_t start() {
 httpd_handle_t handle() { return s_server; }
 
 namespace {
+bool only_reads(const httpd_req_t* req) { return req->method == HTTP_GET || req->method == HTTP_HEAD; }
+
 // Cross-site request forgery: SameSite=Lax keeps the session cookie away
 // from requests of foreign sites except a plain page visit (a link or the
 // address typed in: GET only, which changes nothing), but not from other
@@ -126,7 +131,7 @@ namespace {
 // device's own pages. Clients without Origin (apps, Home Assistant, tools)
 // are no browsers and pass.
 bool own_origin(httpd_req_t* req) {
-    if (req->method == HTTP_GET || req->method == HTTP_HEAD) return true;
+    if (only_reads(req)) return true;
     const size_t on = httpd_req_get_hdr_value_len(req, "Origin");
     if (on == 0) return true;
     const size_t hn = httpd_req_get_hdr_value_len(req, "Host");
@@ -155,10 +160,10 @@ bool setup_required(httpd_req_t* req) {
     return false;
 }
 
-bool check(httpd_req_t* req, bool engineering) {
+bool allow(httpd_req_t* req, auth::Access need, bool engineering = false) {
     if (!same_origin(req)) return false;
-    const auth::Result r = auth::check(req, engineering);
-    if (r != auth::Result::Ok) return deny(req, r);
+    const auth::Result r = auth::check(req, need, engineering);
+    if (r != auth::Result::Ok) return deny(req, r, need);
     if (!settings::setup_completed() && !setup::open_during_setup(req->uri)) return setup_required(req);
     return true;
 }
@@ -171,9 +176,11 @@ bool same_origin(httpd_req_t* req) {
     return false;
 }
 
-bool authorize(httpd_req_t* req) { return check(req, false); }
+bool authorize(httpd_req_t* req) { return allow(req, only_reads(req) ? auth::Access::Read : auth::Access::Control); }
 
-bool authorize_engineering(httpd_req_t* req) { return check(req, true); }
+bool authorize_full(httpd_req_t* req) { return allow(req, auth::Access::Full); }
+
+bool authorize_engineering(httpd_req_t* req) { return allow(req, auth::Access::Full, true); }
 
 ClientAddr client_addr(httpd_req_t* req) {
     const int fd = httpd_req_to_sockfd(req);

@@ -183,7 +183,8 @@ esp_err_t on_frame(httpd_req_t* req) {
     Json j;
     j.obj().kv("type", ping ? "ping" : rtype);
     if (has_id) j.kv("id", id);
-    const char* err = ping ? nullptr : fn(client, msg, j);
+    const char* err = nullptr;
+    if (!ping) err = auth::access_of(who) >= auth::Access::Control ? fn(client, msg, j) : "key_not_allowed";
     j.kv("ok", err == nullptr);
     if (err) j.kv("error", err);
     j.end();

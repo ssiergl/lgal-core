@@ -263,7 +263,7 @@ esp_err_t start_error(httpd_req_t* req, const char* e, const std::string& reason
 }
 
 esp_err_t post_firmware(httpd_req_t* req) {
-    if (!http::authorize(req)) return ESP_OK;
+    if (!http::authorize_full(req)) return ESP_OK;
     std::string reason;
     if (const char* e = begin_update(reason)) return start_error(req, e, reason);
     const esp_partition_t* target = esp_ota_get_next_update_partition(nullptr);
@@ -783,7 +783,7 @@ esp_err_t get_settings(httpd_req_t* req) {
 }
 
 esp_err_t put_settings(httpd_req_t* req) {
-    if (!http::authorize(req)) return ESP_OK;
+    if (!http::authorize_full(req)) return ESP_OK;
     std::string body;
     JsonReader doc;
     JsonToken tok[12];

@@ -9,7 +9,8 @@
 //
 //   GET    /login                      sign-in page (no login needed)
 //   GET    /api/v1/auth/status         login state (no login needed); "remember": this
-//                                      browser stays signed in, "remembered": how many do
+//                                      browser stays signed in, "remembered": how many do;
+//                                      "access": what the API key may do
 //   POST   /api/v1/auth/login          {"password", "remember"?} -> session cookie; with
 //                                      remember the cookie and the session outlive the
 //                                      browser and restarts (90 days after the last use).
@@ -24,17 +25,19 @@
 //                                      other sessions
 //   POST   /api/v1/auth/recover        {"device_password", "new"}: only from a client
 //                                      of the open setup Wi-Fi (button 3 s)
-//   GET    /api/v1/auth/keys           API keys (session)
-//   POST   /api/v1/auth/keys           {"name"} -> key, shown only once (session,
-//                                      after the first setup)
+//   GET    /api/v1/auth/keys           API keys with their "access" (session)
+//   POST   /api/v1/auth/keys           {"name", "access"?} -> key, shown only once
+//                                      (session, after the first setup); access: "read",
+//                                      "control" (default) or "full", see auth_core.h
 //   DELETE /api/v1/auth/keys?slot=1    (session)
 //   POST   /api/v1/auth/engineering    {"key"} unlocks the engineering area for this
 //                                      session (15 min after the last engineering request)
 //   DELETE /api/v1/auth/engineering    lock again
 //
 // Requests authenticate with the session cookie or an API key (header
-// "X-API-Key: lgal_..." or "Authorization: Bearer lgal_..."). With an API key
-// the engineering area additionally needs "X-Engineering-Key".
+// "X-API-Key: lgal_..." or "Authorization: Bearer lgal_..."). A session may do
+// everything, a key what its access allows (http::authorize). With an API key of
+// full access the engineering area additionally needs "X-Engineering-Key".
 
 #include <cstdint>
 
@@ -49,9 +52,10 @@ namespace lgal::auth {
 esp_err_t init();  // after settings::init and device::init
 esp_err_t register_handlers(httpd_handle_t server);
 
-enum class Result { Ok, Unauthorized, EngineeringLocked, Throttled };
-// Used by http::authorize / http::authorize_engineering
-Result check(httpd_req_t* req, bool engineering);
+enum class Result { Ok, Unauthorized, KeyNotAllowed, EngineeringLocked, Throttled };
+// Used by http::authorize / http::authorize_full / http::authorize_engineering; need: the
+// access an API key has to have
+Result check(httpd_req_t* req, Access need, bool engineering);
 
 bool password_set();
 
@@ -82,5 +86,6 @@ struct Principal {
 };
 bool principal(httpd_req_t* req, Principal* out);  // false = not logged in
 bool still_valid(const Principal& p);
+Access access_of(const Principal& p);  // Full for a session
 
 }  // namespace lgal::auth

@@ -216,7 +216,7 @@ esp_err_t get_status(httpd_req_t* req) {
         const int k = s < 0 ? key_of(req) : -1;
         j.obj().kv("logged_in", s >= 0 || k >= 0);
         if (s >= 0) j.kv("via", "session");
-        else if (k >= 0) j.kv("via", "api_key");
+        else if (k >= 0) j.kv("via", "api_key").kv("access", access_name(key_access(s_keys, k)));
         else j.null("via");
         j.kv("password_set", is_set(s_pw))
             .kv("setup_completed", settings::setup_completed())
@@ -401,7 +401,8 @@ esp_err_t get_keys(httpd_req_t* req) {
         for (int i = 0; i < kMaxKeys; ++i) {
             const ApiKey& k = s_keys.keys[i];
             if (!k.name[0]) continue;
-            j.obj().kv("slot", i + 1).kv("name", k.name).kv("created", k.created).end();
+            j.obj().kv("slot", i + 1).kv("name", k.name).kv("access", access_name(key_access(s_keys, i)));
+            j.kv("created", k.created).end();
         }
         j.end().end();
     }
@@ -421,6 +422,12 @@ esp_err_t post_keys(httpd_req_t* req) {
     char name[kKeyNameLen + 1];
     if (!str_member(b.doc.root(), "name", name, sizeof(name)))
         return http::send_error(req, "400 Bad Request", "invalid_param", "name (1..23 characters)");
+    Access access = Access::Control;
+    if (const JsonValue v = b.doc.root()["access"]; !v.is_null()) {
+        char a[8];
+        if (!v.get(a, sizeof(a)) || !parse_access(a, &access))
+            return http::send_error(req, "400 Bad Request", "invalid_param", "access=read|control|full");
+    }
     uint8_t r[kTokenRandom];
     random_bytes(r, sizeof(r));
     const auto ts = timesync::status();
@@ -429,15 +436,15 @@ esp_err_t post_keys(httpd_req_t* req) {
     {
         Guard g;
         KeyStore next = s_keys;
-        const int slot = add_key(next, name, r, ts.valid ? ts.utc : 0, key);
+        const int slot = add_key(next, name, r, ts.valid ? ts.utc : 0, access, key);
         if (slot < 0)
             return key_count(s_keys) >= kMaxKeys
                        ? http::send_error(req, "409 Conflict", "too_many_keys", "All key slots are in use")
                        : http::send_error(req, "400 Bad Request", "invalid_param", "name (1..23 characters)");
         if (save("keys", next) != ESP_OK) return fail(req, "storage_error");
         s_keys = next;
-        ESP_LOGI(TAG, "API key '%s' created", name);
-        j.obj().kv("slot", slot + 1).kv("name", name).kv("key", key).end();
+        ESP_LOGI(TAG, "API key '%s' created (%s)", name, access_name(access));
+        j.obj().kv("slot", slot + 1).kv("name", name).kv("access", access_name(access)).kv("key", key).end();
     }
     std::memset(key, 0, sizeof(key));
     events::note("key_added", events::By::Browser);
@@ -622,6 +629,13 @@ bool still_valid(const Principal& p) {
     return k.name[0] && std::memcmp(k.hash, p.key_hash, sizeof(p.key_hash)) == 0;
 }
 
+Access access_of(const Principal& p) {
+    if (p.session[0]) return Access::Full;
+    if (!s_mx) return Access::Read;
+    Guard g;
+    return key_access(s_keys, p.key_slot);
+}
+
 bool password_set() {
     if (!s_mx) return false;
     Guard g;
@@ -654,7 +668,7 @@ bool confirm_password(httpd_req_t* req, const char* password) {
     return true;
 }
 
-Result check(httpd_req_t* req, bool engineering) {
+Result check(httpd_req_t* req, Access need, bool engineering) {
     if (!s_mx) return Result::Unauthorized;
     const int64_t now = now_s();
     Guard g;
@@ -663,7 +677,9 @@ Result check(httpd_req_t* req, bool engineering) {
         if (!engineering || s_sessions.engineering(s, now)) return Result::Ok;
         return Result::EngineeringLocked;
     }
-    if (key_of(req) < 0) return Result::Unauthorized;
+    const int k = key_of(req);
+    if (k < 0) return Result::Unauthorized;
+    if (key_access(s_keys, k) < need) return Result::KeyNotAllowed;
     if (!engineering) return Result::Ok;
     // API key + engineering key header (tools)
     char ek[40];

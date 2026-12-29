@@ -22,6 +22,14 @@ every version has a tag `v<version>`.
   outside of the web UI gets it with `http::page_headers()`. Attributes with code (`onclick="…"`) do
   not work any more. Pages can still be shown in a frame. Links to other sites no longer tell them the
   address of the device (`Referrer-Policy`).
+- An API key has one of three steps of access, chosen when it is created. "Read only" sees all
+  values and changes nothing. "Control", the default, also operates the device, restarts it and
+  installs its updates, which is enough for Home Assistant. "Everything" also changes network, MQTT
+  and the update channel, uploads firmware files, reads the crash report and, with the engineering
+  key, opens the engineering area. Existing keys keep everything. What a key may not do gets 403
+  `key_not_allowed`. In the firmware `http::authorize()` lets every key read and asks for control
+  when a request changes something, the new `http::authorize_full()` is for what needs everything,
+  and the WebSocket messages of a device need control.
 
 ### Changed
 

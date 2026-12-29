@@ -16,7 +16,8 @@
 // Client -> server: {"type":"...","id"?:n, ...}; the reply has the same
 // type and id plus "ok" and on failure "error" (code):
 //   {"type":"ping"}  -> {"type":"ping","ok":true}
-//   other types: registered by the device with on_message
+//   other types: registered by the device with on_message; they change something, so an API
+//                key needs "control" (http::authorize), else "error":"key_not_allowed"
 //   unknown type     -> {"type":"error","error":"unknown_type"}
 //
 // A connection ends when its session is logged out (password change,
