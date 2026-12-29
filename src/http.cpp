@@ -95,6 +95,9 @@ esp_err_t start() {
     cfg.stack_size = 8192;
     cfg.max_open_sockets = kMaxOpenSockets;
     cfg.lru_purge_enable = true;
+    // all headers of a request: with a proxy in front, the cookies of its other services come along;
+    // the server takes the memory as the headers arrive and answers 431 above the limit
+    cfg.max_req_hdr_len = 2048;
     cfg.uri_match_fn = httpd_uri_match_wildcard;
     cfg.core_id = 0;          // network core; core 1 is left to the device
     cfg.recv_wait_timeout = 15;

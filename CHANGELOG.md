@@ -14,6 +14,9 @@ every version has a tag `v<version>`.
 
 - A factory reset now erases the last crash report too. It is a copy of the memory, so the Wi-Fi
   password or a sign-in could be in it, and whoever got the device next could have downloaded it.
+- The sign-in works in a browser that sends many cookies of other services on the same host name
+  along, for example behind a proxy. The core only read them up to 255 characters and did not find
+  its own among more; the web server now takes 2 KB of request headers instead of 1 KB.
 
 ## 3.1.0 – 2026-12-28
 

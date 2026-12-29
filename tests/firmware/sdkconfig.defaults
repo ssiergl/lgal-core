@@ -28,8 +28,7 @@ CONFIG_LWIP_SO_LINGER=y
 # WebSocket with the Origin check before the handshake
 CONFIG_HTTPD_WS_SUPPORT=y
 CONFIG_HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT=y
-# cookies and API keys in the request headers, the way back after the sign-in in the URI
-CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+# the way back after the sign-in in the URI
 CONFIG_HTTPD_MAX_URI_LEN=256
 # the core's own options (Kconfig); the device type must not be empty
 CONFIG_LGAL_DEVICE_TYPE="test"

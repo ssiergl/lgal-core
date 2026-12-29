@@ -92,10 +92,14 @@ void sync_store() {
     if (save("sess", st) != ESP_OK) ESP_LOGW(TAG, "Could not store the remembered sessions");
 }
 
-// Session token from the cookie, false if none
+// Session token from the cookie, false if none. The header is read whole: a browser also sends the
+// cookies of other services on the same host name, and ours can come after them.
 bool cookie_token(httpd_req_t* req, char (&token)[kTokenChars + 2]) {
-    char cookies[256];
-    return header(req, "Cookie", cookies, sizeof(cookies)) && cookie_value(cookies, kCookie, token, sizeof(token));
+    const size_t n = httpd_req_get_hdr_value_len(req, "Cookie");
+    if (n == 0) return false;
+    std::string cookies(n + 1, '\0');
+    return header(req, "Cookie", cookies.data(), cookies.size()) &&
+           cookie_value(cookies.c_str(), kCookie, token, sizeof(token));
 }
 
 void set_cookie(httpd_req_t* req, const char* token, bool remember = false);

@@ -476,6 +476,9 @@ static void test_headers() {
     CHECK(!auth::cookie_value("lgal_session=0123456789", "lgal_session", v, 5));  // too long
     CHECK(auth::cookie_value("lgal_session=", "lgal_session", v, sizeof(v)) && v[0] == 0);
     CHECK(!auth::cookie_value(nullptr, "x", v, sizeof(v)));
+    // ours after the long cookies of other services on the same host name
+    const std::string many = "auth=" + std::string(900, 'x') + "; theme=" + std::string(700, 'y') + "; lgal_session=tok";
+    CHECK(auth::cookie_value(many.c_str(), "lgal_session", v, sizeof(v)) && !std::strcmp(v, "tok"));
 
     CHECK(auth::bearer_token("Bearer lgal_abc", v, sizeof(v)) && !std::strcmp(v, "lgal_abc"));
     CHECK(auth::bearer_token("Bearer   tok  ", v, sizeof(v)) && !std::strcmp(v, "tok"));
