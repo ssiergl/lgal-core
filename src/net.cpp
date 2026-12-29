@@ -17,7 +17,6 @@
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_netif.h"
-#include "esp_netif_net_stack.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
@@ -25,7 +24,6 @@
 #include "freertos/task.h"
 #include "lgal/device.h"
 #include "lgal/entropy.h"
-#include "lwip/netif.h"
 #include "mdns.h"
 #include "nvs.h"
 #include "sdkconfig.h"
@@ -152,34 +150,6 @@ StaTarget target_from_config() {
     return t;
 }
 
-// ---------------------------------------------------------------- IPv6
-
-// What lwIP presets whenever an interface starts and has to be changed before the interface gets an
-// IPv6 address. Runs in the lwIP task.
-esp_err_t prepare_ipv6(void* esp_netif) {
-    auto* n = static_cast<struct netif*>(esp_netif_get_netif_impl(static_cast<esp_netif_t*>(esp_netif)));
-    // lwIP makes an address from each prefix the router advertises, a global one included, also
-    // without CONFIG_LWIP_IPV6_AUTOCONFIG: that option only lets esp_netif set this itself
-    netif_set_ip6_autoconfig_enabled(n, 0);
-    // The W5500 lets every IPv6 multicast frame in, there is no filter to set. All its driver does
-    // when lwIP joins or leaves a group is to log a warning or an error, at each change of the link.
-    if (esp_netif == s_eth_netif) netif_set_mld_mac_filter(n, nullptr);
-    return ESP_OK;
-}
-
-// Link-local IPv6 address (fe80::…, from the MAC) for an interface that has got its IPv4 address.
-// mDNS then answers the question for an IPv6 address of the .local name as well: left open, it
-// makes programs that ask for both kinds (Chrome, curl and Python on a Mac) wait 5 s before they
-// open the page. Routers do not forward such an address; there is no global one.
-void add_link_local(esp_netif_t* netif) {
-    esp_ip6_addr_t addr;
-    if (esp_netif_get_ip6_linklocal(netif, &addr) == ESP_OK) return;  // only the IPv4 address is new
-    esp_err_t err = esp_netif_tcpip_exec(prepare_ipv6, netif);
-    // checked for a duplicate, in use after about 1 s (IP_EVENT_GOT_IP6), gone with the link
-    if (err == ESP_OK) err = esp_netif_create_ip6_linklocal(netif);
-    if (err != ESP_OK) ESP_LOGW(TAG, "No IPv6 address: %s", esp_err_to_name(err));
-}
-
 // ---------------------------------------------------------------- events
 
 void on_eth_event(void*, esp_event_base_t, int32_t id, void*) {
@@ -211,7 +181,6 @@ void on_ip_event(void*, esp_event_base_t, int32_t id, void* data) {
             s.eth_has_ip = true;
             s.eth_ip = ip;
         });
-        add_link_local(ev->esp_netif);
     } else if (id == IP_EVENT_ETH_LOST_IP) {
         ESP_LOGW(TAG, "Ethernet: IP lost");
         update([](Status& s) {
@@ -227,17 +196,12 @@ void on_ip_event(void*, esp_event_base_t, int32_t id, void* data) {
         s_status.wlan_ip = ip;
         s_ev.sta_got_ip = true;
         taskEXIT_CRITICAL(&s_mux);
-        add_link_local(ev->esp_netif);
     } else if (id == IP_EVENT_STA_LOST_IP) {
         ESP_LOGW(TAG, "Wi-Fi: IP lost");
         update([](Status& s) {
             s.wlan_ip = 0;
             if (s.wlan == WlanState::Connected) s.wlan = WlanState::Connecting;
         });
-    } else if (id == IP_EVENT_GOT_IP6) {
-        auto* ev = static_cast<ip_event_got_ip6_t*>(data);
-        ESP_LOGI(TAG, "%s: IPv6 " IPV6STR, ev->esp_netif == s_eth_netif ? "Ethernet" : "Wi-Fi",
-                 IPV62STR(ev->ip6_info.ip));
     }
     wake();
 }
@@ -806,7 +770,6 @@ esp_err_t init(const EthConfig& eth) {
     if (err != ESP_OK) ESP_LOGE(TAG, "Wi-Fi unavailable: %s", esp_err_to_name(err));
     entropy::radio(false);  // until reconcile() starts the radio
 
-    esp_event_handler_register(IP_EVENT, IP_EVENT_GOT_IP6, on_ip_event, nullptr);
     init_mdns();
     {
         Lock l;

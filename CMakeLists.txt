@@ -151,3 +151,6 @@ target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}
 # Board descriptor in the image (lgal/ota_image.h): keep it although nothing
 # references it
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-u lgal_board_desc")
+
+# Temporary, until espressif/mdns answers the question for an IPv6 address itself
+include("${COMPONENT_DIR}/patches/mdns.cmake")

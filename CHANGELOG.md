@@ -66,6 +66,15 @@ every version has a tag `v<version>`.
 - Web UI: a device that does not answer no longer leaves a page waiting for minutes. A question ends
   after 20 seconds with "No connection to the device", a change after 60. The questions a page asks
   regularly no longer pile up in the browser in the meantime, where they held up the next click.
+- A ping sensor in Home Assistant that uses the `.local` name of a device could show it as offline
+  most of the time although it was running. Since 3.1.0 LAN and Wi-Fi also had a link-local IPv6
+  address (`fe80::…`), and Home Assistant may pick that one. Such an address is only valid together
+  with the network interface to send to; that part gets lost there, so the ping did not arrive. The
+  devices have IPv4 only again. So that the name still opens without a wait of 5 seconds, mDNS now
+  answers the question for an IPv6 address with "only IPv4".
+  Temporary: `espressif/mdns` cannot give this answer yet, so the build adds it from pull request
+  1245 of `espressif/esp-protocols`. This goes as soon as Espressif has released it;
+  `patches/mdns.cmake` says how, and the build stops with a reminder when the time has come.
 
 ## 3.1.0 – 2026-12-28
 

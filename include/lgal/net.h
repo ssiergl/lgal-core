@@ -9,9 +9,13 @@
 // runs is decided by netcfg::Policy: in "auto" the Wi-Fi client starts after
 // the LAN has been down for 30 s and stops as soon as the LAN is back.
 // Each interface uses DHCP or a static configuration; the DNS servers follow
-// the active interface. LAN and Wi-Fi client also get a link-local IPv6
-// address, so that the .local name answers for both kinds of address; there
-// is no global one, and the setup AP has IPv4 only.
+// the active interface.
+//
+// There is no IPv6 address, not even a link-local one (fe80::…): it is only
+// valid together with the network interface to send to. Home Assistant may pick
+// it for the .local name, loses that part and does not reach the device. mDNS
+// answers the question for an IPv6 address with "only IPv4"; left open, some
+// programs would wait 5 s.
 
 #include <cstdint>
 
