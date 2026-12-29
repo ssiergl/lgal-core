@@ -129,6 +129,7 @@ esp_err_t get_root(httpd_req_t* req) {
     if (s_home && std::strcmp(req->uri, "/") == 0) return s_home(req);
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    http::page_headers(req);
     // EMBED_TXTFILES appends a terminating 0 – do not send it
     return httpd_resp_send(req, recovery_html_start, recovery_html_end - recovery_html_start - 1);
 }
@@ -221,6 +222,7 @@ esp_err_t get_log(httpd_req_t* req) {
     std::string log = logbuf::snapshot();
     httpd_resp_set_type(req, "text/plain; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");  // never a script: it holds foreign text
     return httpd_resp_send(req, log.data(), log.size());
 }
 

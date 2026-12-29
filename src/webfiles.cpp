@@ -45,7 +45,10 @@ esp_err_t get_file(httpd_req_t* req) {
 }
 
 // "/" behind the setup check and the sign-in (sysapi)
-esp_err_t get_page(httpd_req_t* req) { return send_file(req, find(s_files, kPage, sizeof(kPage) - 1)); }
+esp_err_t get_page(httpd_req_t* req) {
+    http::page_headers(req);
+    return send_file(req, find(s_files, kPage, sizeof(kPage) - 1));
+}
 
 // Some browsers ask for /favicon.ico on their own (Safari, tabs restored after a network change),
 // although every page names ui/icon.svg

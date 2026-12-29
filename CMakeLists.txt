@@ -134,6 +134,20 @@ add_custom_command(
     VERBATIM)
 target_add_binary_data(${COMPONENT_LIB} "${web_bin}" BINARY)
 
+# Content Security Policy of the pages (http::page_headers) with the hashes of the scripts in them
+set(csp "${COMPONENT_DIR}/tools/csp.py")
+set(csp_h "${CMAKE_CURRENT_BINARY_DIR}/lgal_csp.h")
+set(pages index login recovery setup)
+list(TRANSFORM pages PREPEND "${COMPONENT_DIR}/www/")
+list(TRANSFORM pages APPEND ".html")
+add_custom_command(
+    OUTPUT "${csp_h}"
+    COMMAND "${python}" "${csp}" "${csp_h}" ${pages}
+    DEPENDS "${csp}" ${pages}
+    VERBATIM)
+target_sources(${COMPONENT_LIB} PRIVATE "${csp_h}")
+target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+
 # Board descriptor in the image (lgal/ota_image.h): keep it although nothing
 # references it
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-u lgal_board_desc")

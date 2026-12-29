@@ -109,6 +109,8 @@ startApp({
   adds its data with `addData()` and takes the live values from `onLive()` of `lib/api.js`.
 - **Addresses** are relative (`api/v1/…`, `ui/…`), so the web UI also works behind a proxy path, as
   in Home Assistant.
+- **Scripts** run only from the files of the firmware (Content Security Policy): attributes with
+  code (`onclick="…"`) and scripts of other sites do not work.
 
 `tests/firmware/www/` is the smallest web UI.
 
@@ -127,6 +129,7 @@ between devices they read from its files: `CMakeLists.txt`, `sdkconfig.defaults`
 | `release_notes.py`, `channel_manifest.py` | the text of a GitHub release from `CHANGELOG.md` and the commits, the manifest of the beta channel |
 | `check_image_size.py` | fails when an image fills its OTA slot beyond a limit |
 | `pack_web.py` | packs files of the web pages for the firmware, the build calls it |
+| `csp.py` | writes the Content Security Policy of the pages, the build calls it |
 | `check_translations.py` | compares the translations of the web UI with the English texts, those of the core and of the device |
 | `third_party_notices.py` | writes `THIRD-PARTY-NOTICES.txt` from the license files of all parts of the firmware |
 

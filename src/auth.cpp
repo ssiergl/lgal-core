@@ -202,6 +202,7 @@ esp_err_t fail(httpd_req_t* req, const char* code) {
 esp_err_t get_page(httpd_req_t* req) {
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    http::page_headers(req);
     return httpd_resp_send(req, login_html_start, login_html_end - login_html_start - 1);
 }
 

@@ -15,6 +15,7 @@
 #include "lgal/setup_core.h"
 #include "lgal/ws.h"
 #include "lgal/ws_core.h"
+#include "lgal_csp.h"
 #include "lwip/sockets.h"
 #include "sdkconfig.h"
 
@@ -197,6 +198,11 @@ esp_err_t send_json(httpd_req_t* req, const char* json, const char* status) {
     httpd_resp_set_type(req, "application/json");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_sendstr(req, json);
+}
+
+void page_headers(httpd_req_t* req) {
+    httpd_resp_set_hdr(req, "Content-Security-Policy", LGAL_CSP);
+    httpd_resp_set_hdr(req, "Referrer-Policy", "same-origin");
 }
 
 esp_err_t send_error(httpd_req_t* req, const char* status, const char* code, const char* message) {

@@ -16,6 +16,12 @@ every version has a tag `v<version>`.
   third failure in a row and true again with the first good answer. A module that failed was only
   noticed at the next start, or within the hour without a time server. A device with
   `timesync::RtcHooks` of its own sets the new hook `ok`; `rtc_trim::hooks()` has it.
+- The pages have a Content Security Policy: the browser runs only the scripts that come with the
+  firmware. Text from outside, such as the name of a Wi-Fi network, could not bring one along even if
+  a page showed it unescaped. `tools/csp.py` writes the policy when building, a page of a device
+  outside of the web UI gets it with `http::page_headers()`. Attributes with code (`onclick="…"`) do
+  not work any more. Pages can still be shown in a frame. Links to other sites no longer tell them the
+  address of the device (`Referrer-Policy`).
 
 ### Changed
 

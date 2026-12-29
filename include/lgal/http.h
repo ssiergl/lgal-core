@@ -48,6 +48,10 @@ esp_err_t send_json(httpd_req_t* req, const char* json, const char* status = "20
 // translates based on the code. message: English plain text for logs/developers.
 esp_err_t send_error(httpd_req_t* req, const char* status, const char* code, const char* message);
 
+// Headers of an HTML page: only scripts of the firmware run in it (Content Security Policy,
+// tools/csp.py), and links to other sites do not tell them the address of the device.
+void page_headers(httpd_req_t* req);
+
 // Required query parameter (?key=value, URL-decoded). false if missing,
 // invalid or longer than the buffer: the handler answers with an error.
 bool query_str(httpd_req_t* req, const char* key, char* out, size_t len);
