@@ -4,7 +4,7 @@
 // Status LED (settings page): what the LED shows right now, what the colours
 // mean, and the night mode that dims the idle light in a time window.
 import { useEffect, useState } from 'preact/hooks';
-import { api } from '../lib/api.js';
+import { api, every } from '../lib/api.js';
 import { html } from '../lib/html.js';
 import { addCore, errText, t } from '../lib/i18n.js';
 import { SaveBar, Seg, useMsg } from '../lib/ui.js';
@@ -61,11 +61,8 @@ export function LedCard() {
   const take = (j, reset) => { setL(j); if (reset) setDraft(draftOf(j)); };
   useEffect(() => {
     let first = true;
-    const get = () => api('GET', 'api/v1/system/led').then(j => { take(j, first); first = false; })
-      .catch(e => { if (first) setL({ error: e }); });
-    get();
-    const id = setInterval(get, 5000);
-    return () => clearInterval(id);
+    return every(5000, () => api('GET', 'api/v1/system/led').then(j => { take(j, first); first = false; })
+      .catch(e => { if (first) setL({ error: e }); }));
   }, []);
 
   const head = html`<h2>${t('led.title')}</h2>`;

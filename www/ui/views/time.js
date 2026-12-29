@@ -6,7 +6,7 @@
 // pro view. A browser can hand over its clock when the device has no valid
 // or a wrong time.
 import { useEffect, useState } from 'preact/hooks';
-import { api } from '../lib/api.js';
+import { api, every } from '../lib/api.js';
 import { html } from '../lib/html.js';
 import { addCore, errText, getLang, t } from '../lib/i18n.js';
 import { hm } from '../lib/prefs.js';
@@ -100,12 +100,9 @@ export function TimeCard({ pro }) {
   };
   useEffect(() => {
     let first = true;
-    const get = () => api('GET', 'api/v1/system/time')
+    return every(15000, () => api('GET', 'api/v1/system/time')
       .then(j => { take(j, first); first = false; })
-      .catch(e => { if (first) setT({ error: e }); });
-    get();
-    const id = setInterval(get, 15000);
-    return () => clearInterval(id);
+      .catch(e => { if (first) setT({ error: e }); }));
   }, []);
 
   const head = html`<h2>${t('tm.title')}</h2>`;

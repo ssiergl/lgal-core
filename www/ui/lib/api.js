@@ -17,17 +17,29 @@ export function toLogin() {
   location.href = 'login?next=' + encodeURIComponent(location.hash);
 }
 
-// Response of the device; throws ApiError when it refuses or does not answer
-async function request(path, opt) {
-  let r;
+const json = text => { try { return JSON.parse(text); } catch (e) { return null; } };  // null: no body
+
+// Left alone, the browser waits for a device that is gone for minutes. A request that changes
+// something gets more time than a question: a busy device (it takes a new firmware) still carries
+// it out, and whoever repeats it would have it twice.
+const READ_MS = 20000;
+const WRITE_MS = 60000;
+
+// Answer of the device as text; throws ApiError when it refuses or does not answer in time
+async function request(method, path, opt, ms = method === 'GET' ? READ_MS : WRITE_MS) {
+  const limit = new AbortController();
+  const timer = setTimeout(() => limit.abort(), ms);
+  let r, text;
   try {
-    r = await fetch(path, { cache: 'no-store', ...opt });
+    r = await fetch(path, { method, cache: 'no-store', signal: limit.signal, ...opt });
+    text = await r.text();
   } catch (e) {
     throw new ApiError('network', e.message, 0);
+  } finally {
+    clearTimeout(timer);
   }
-  if (r.ok) return r;
-  let j = null;
-  try { j = await r.json(); } catch (e) { /* empty body */ }
+  if (r.ok) return text;
+  const j = json(text);
   if (r.status === 401) {
     toLogin();
     throw new ApiError('unauthorized', 'Login required', 401, j);
@@ -39,17 +51,40 @@ async function request(path, opt) {
 // method, path, optional JSON body -> parsed JSON (null for an empty answer); throws ApiError.
 // With a content type the body is sent as it is (text, file).
 export async function api(method, path, body, type) {
-  const opt = { method, headers: {} };
-  if (body !== undefined) {
-    opt.headers['Content-Type'] = type || 'application/json';
-    opt.body = type ? body : JSON.stringify(body);
-  }
-  const r = await request(path, opt);
-  try { return await r.json(); } catch (e) { return null; }
+  const opt = body === undefined ? {}
+    : { headers: { 'Content-Type': type || 'application/json' }, body: type ? body : JSON.stringify(body) };
+  return json(await request(method, path, opt));
 }
 
 // Plain text of the device (its log); throws ApiError like api()
-export const apiText = async path => (await request(path)).text();
+export const apiText = path => request('GET', path);
+
+// GET while the device may be out of reach (it restarts, it tries another Wi-Fi): null without an
+// answer, for the next try
+export const tryGet = path => request('GET', path, {}, 4000).then(json, e => {
+  if (e.code === 'network') return null;
+  throw e;
+});
+
+// f (returns a promise) for a timer: does nothing while the last answer is still missing. Requests
+// to a device out of reach would pile up otherwise, and the browser opens only a few connections:
+// a click would wait behind them.
+export function single(f) {
+  let waits = false;
+  return () => {
+    if (waits) return;
+    waits = true;
+    f().finally(() => { waits = false; });
+  };
+}
+
+// Calls f, as in single(), now and every ms from then on; returns the function that ends it
+export function every(ms, f) {
+  const next = single(f);
+  next();
+  const id = setInterval(next, ms);
+  return () => clearInterval(id);
+}
 
 // Query string from an object; undefined/null members are left out, an empty text is sent (it
 // clears a name)

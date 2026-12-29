@@ -5,7 +5,7 @@
 //   info  GET /api/v1/system/info  at start and every 60 s
 // The device adds its own (addData) and merges the live values of the status push (onLive of
 // api.js) into them.
-import { api, connectLive, onLive } from './api.js';
+import { api, connectLive, onLive, single } from './api.js';
 import { hub } from './hub.js';
 
 const changes = hub();
@@ -19,7 +19,7 @@ export const useStore = () => { changes.use(); return state; };
 // Renders the views again after a change of the state
 export const emit = () => changes.emit();
 
-const sources = [];  // {load, every, last}
+const sources = [];  // {load, next, every, last}
 
 // Keeps state[key] (null before the first answer) up to date with a GET: at start and every `every`
 // ms, a function gives the time anew each time. pick takes the wanted part of the answer. Returns
@@ -36,6 +36,7 @@ export function addData(key, path, every, pick = j => j) {
     }
     emit();
   };
+  source.next = single(source.load);
   state[key] = null;
   sources.push(source);
   return source.load;
@@ -51,6 +52,6 @@ export function start() {
   reloadAll();
   setInterval(() => {
     const now = Date.now();
-    for (const s of sources) if (now - s.last >= (typeof s.every === 'function' ? s.every() : s.every)) s.load();
+    for (const s of sources) if (now - s.last >= (typeof s.every === 'function' ? s.every() : s.every)) s.next();
   }, 500);
 }

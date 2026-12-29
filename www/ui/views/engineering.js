@@ -10,7 +10,7 @@
 // The sections of the page come from the device (engineering of lib/device.js),
 // the one for firmware updates (UpdateSection) from here.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api } from '../lib/api.js';
+import { api, every } from '../lib/api.js';
 import { device } from '../lib/device.js';
 import { html } from '../lib/html.js';
 import { addCore, errText, t } from '../lib/i18n.js';
@@ -127,9 +127,8 @@ export function EngineeringView() {
   const load = () => api('GET', 'api/v1/auth/status').then(j => { setAuth(j); setErr(null); }).catch(setErr);
   onLocked = () => setAuth(a => ({ ...a, engineering: false }));
   useEffect(() => {
-    load();
-    const id = setInterval(load, 15000);  // remaining time; not an engineering request
-    return () => { clearInterval(id); onLocked = () => {}; };
+    const stop = every(15000, load);  // remaining time; not an engineering request
+    return () => { stop(); onLocked = () => {}; };
   }, []);
 
   if (auth && !auth.engineering) {

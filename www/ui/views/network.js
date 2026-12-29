@@ -4,7 +4,7 @@
 // Network (settings page): connection status for everyone; interface, LAN /
 // Wi-Fi addresses, Wi-Fi search and test in the pro view.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api } from '../lib/api.js';
+import { api, every } from '../lib/api.js';
 import { html } from '../lib/html.js';
 import { addCore, errText, t } from '../lib/i18n.js';
 import { SaveBar, Toggle, useMsg } from '../lib/ui.js';
@@ -99,9 +99,8 @@ export function NetworkCard({ pro }) {
   const status = () => api('GET', 'api/v1/net/status').then(j => alive.current && setS(j)).catch(e => alive.current && setS(prev => prev || { error: e }));
   useEffect(() => {
     alive.current = true;
-    status();
-    const id = setInterval(status, 3000);
-    return () => { alive.current = false; clearInterval(id); };
+    const stop = every(3000, status);
+    return () => { alive.current = false; stop(); };
   }, []);
   useEffect(() => {
     if (pro && !cfg) api('GET', 'api/v1/net/settings').then(c => { setCfg(c); setDraft(draftOf(c)); }).catch(e => msg.err(e));

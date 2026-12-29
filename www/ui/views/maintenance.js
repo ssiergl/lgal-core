@@ -7,7 +7,7 @@
 // update from a URL and the http option are exported for the engineering area.
 // The emergency page /recovery is deliberately not linked (operating manual only).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api, ApiError, apiText, toLogin } from '../lib/api.js';
+import { api, ApiError, apiText, every, toLogin, tryGet } from '../lib/api.js';
 import { device } from '../lib/device.js';
 import { html } from '../lib/html.js';
 import { addCore, errText, getLang, num, t } from '../lib/i18n.js';
@@ -97,15 +97,12 @@ export async function waitForDevice(msg) {
   await sleep(4000);
   while (Date.now() - t0 < 120000) {
     msg.ok(t('mt.wait', { s: Math.round((Date.now() - t0) / 1000) }));
-    try {
-      const r = await fetch('api/v1/system/language', { cache: 'no-store' });
-      if (r.ok) {
-        msg.ok(t('mt.back'));
-        await sleep(1500);
-        location.reload();
-        return;
-      }
-    } catch (e) { /* still restarting */ }
+    if (await tryGet('api/v1/system/language').catch(() => null)) {
+      msg.ok(t('mt.back'));
+      await sleep(1500);
+      location.reload();
+      return;
+    }
     await sleep(2000);
   }
   msg.err(t('mt.gone'));
@@ -421,11 +418,7 @@ function DiagCard({ info }) {
 export function MaintenanceView() {
   const st = useStore();
   const pro = usePrefs().mode === 'pro';
-  useEffect(() => {
-    reloadInfo();
-    const id = setInterval(reloadInfo, 10000);
-    return () => clearInterval(id);
-  }, []);
+  useEffect(() => every(10000, reloadInfo), []);
   const info = st.info;
   const atWork = device.busy(st);  // an update has to wait
   const [rel, setRel] = useState(null);  // GET /api/v1/ota/release (incl. the http warning)

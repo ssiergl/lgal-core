@@ -4,7 +4,7 @@
 // MQTT / Home Assistant (settings page): connection status for everyone;
 // broker, TLS with CA upload, discovery and remote control in the pro view.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api } from '../lib/api.js';
+import { api, every } from '../lib/api.js';
 import { device } from '../lib/device.js';
 import { html } from '../lib/html.js';
 import { addCore, t } from '../lib/i18n.js';
@@ -100,17 +100,13 @@ export function MqttCard({ pro }) {
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState('');
   const msg = useMsg();
-  const alive = useRef(true);
-  const load = (reset) => api('GET', 'api/v1/mqtt').then(j => {
-    if (!alive.current) return;
-    setDoc(j);
-    if (reset) setDraft(draftOf(j.settings));
-  }).catch(e => alive.current && msg.err(e));
   useEffect(() => {
-    alive.current = true;
-    load(true);
-    const id = setInterval(() => load(false), 3000);
-    return () => { alive.current = false; clearInterval(id); };
+    let first = true;
+    return every(3000, () => api('GET', 'api/v1/mqtt').then(j => {
+      setDoc(j);
+      if (first) { setDraft(draftOf(j.settings)); msg.clear(); }
+      first = false;
+    }).catch(e => { if (first) msg.err(e); }));
   }, []);
 
   const head = html`<h2>${t('mq.title')}</h2>`;
