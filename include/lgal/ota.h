@@ -49,8 +49,10 @@
 // The new image starts as PENDING_VERIFY and is marked valid after
 // CONFIG_LGAL_OTA_CONFIRM_DELAY_S of stable runtime once the health check
 // passes; while it fails, it is repeated for CONFIG_LGAL_OTA_CONFIRM_WAIT_S
-// (lgal/ota_confirm.h), then the image is rolled back. A crash, watchdog or
-// power cut before that -> the bootloader rolls back. A restart the user asks
+// (lgal/ota_confirm.h), then the image is rolled back: like before an update
+// nothing new starts any more (in_progress()), the restart waits up to 10 min
+// for the guard, and the device is locked. A crash, watchdog or power cut
+// before that -> the bootloader rolls back at once. A restart the user asks
 // for (API, factory reset) starts the check again instead, see
 // keep_pending_on_restart().
 
@@ -69,9 +71,11 @@ using Guard = std::function<bool(std::string& reason)>;
 // (lock/unlock the device's actuators).
 using LockHook = std::function<void(bool locked)>;
 
+// Set both before start_rollback_guard(), also when the device starts without its network: a
+// rollback asks the guard and locks the device too.
 void set_guard(Guard guard);
 void set_lock_hook(LockHook hook);
-bool in_progress();
+bool in_progress();  // an update or a rollback: nothing new may start on the device
 
 constexpr size_t kMaxUrl = 512;
 struct Settings {

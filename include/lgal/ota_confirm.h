@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
-// Confirmation of a freshly flashed image (pure logic, host-testable:
+// Confirmation of a freshly flashed image and the way back (pure logic, host-testable:
 // tests/host/test_ota_manifest.cpp).
 
 namespace lgal::ota {
@@ -19,6 +19,13 @@ bool await_healthy(Healthy&& healthy, Sleep&& sleep_ms, int delay_s, int wait_s,
         if (waited >= wait_s) return false;
         sleep_ms(retry_s * 1000);
     }
+}
+
+// Before the restart of a rollback the device ends what it is doing: idle() is asked every second
+// for up to limit_s. false = it is still at work, the restart cuts it off.
+template <class Idle, class Sleep>
+bool await_idle(Idle&& idle, Sleep&& sleep_ms, int limit_s) {
+    return await_healthy(idle, sleep_ms, 0, limit_s, 1);
 }
 
 }  // namespace lgal::ota

@@ -12,6 +12,10 @@ every version has a tag `v<version>`.
 
 ### Changed
 
+- The way back to the previous firmware, when a new one does not become reachable, waits until the
+  device has finished what it is doing, up to 10 minutes. Nothing new starts in that time, and the
+  device is locked before the restart, as before an update. Until now the restart came at once and
+  cut off a running dose, for example.
 - `ota_upload.py` and `ap_password.py` ask for the admin password, the API key or the device secret
   without showing it. On the command line, as the help suggested until now, such a value stays in the
   history of the shell; that still works, and so do `LGAL_API_KEY` and `LGAL_PASSWORD`.

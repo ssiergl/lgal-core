@@ -242,6 +242,25 @@ static void test_confirm() {
     CHECK(!f.run(60, 305, 10) && f.last_ask_ms == 370000);
 }
 
+// The way back waits for the end of what the device is doing; idle_at_ms = when that is
+static void test_await_idle() {
+    std::printf("Rollback waits for the device\n");
+    struct Work {
+        long long idle_at_ms, now_ms = 0;
+        bool wait(int limit_s) {
+            return await_idle([this] { return now_ms >= idle_at_ms; }, [this](int ms) { now_ms += ms; }, limit_s);
+        }
+    };
+    Work nothing{0};
+    CHECK(nothing.wait(600) && nothing.now_ms == 0);  // no delay when it does nothing
+    Work dose{42500};
+    CHECK(dose.wait(600) && dose.now_ms == 43000);  // asked every second
+    Work last{600000};
+    CHECK(last.wait(600) && last.now_ms == 600000);
+    Work endless{1LL << 40};
+    CHECK(!endless.wait(600) && endless.now_ms == 600000);  // never longer than the limit
+}
+
 int main() {
     test_versions();
     test_urls();
@@ -250,6 +269,7 @@ int main() {
     test_image_board();
     test_bootloader_image();
     test_confirm();
+    test_await_idle();
     std::printf("\n%d checks, %d failures\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

@@ -58,6 +58,7 @@ constexpr const char* kNs = "ota";
 constexpr int kMaxRedirects = 5;
 constexpr int kTimeoutMs = 15000;
 constexpr int kConfirmRetryS = 10;  // health check of a new image again while it fails
+constexpr int kRollbackWaitS = 600;  // before a rollback: what the device is doing may end
 
 Guard s_guard;
 LockHook s_lock;
@@ -863,6 +864,27 @@ esp_err_t post_install(httpd_req_t* req) {
     return e ? start_error(req, e, reason) : http::send_json(req, "{\"status\":\"started\"}", "202 Accepted");
 }
 
+// Back to the previous firmware. As before an update nothing new starts from here on
+// (in_progress()) and the device is locked before the restart, but what runs may end first: the
+// new firmware runs stable, it is only not reachable. Returns if there is nothing to go back to.
+void roll_back() {
+    const auto sleep = [](int ms) { vTaskDelay(pdMS_TO_TICKS(ms)); };
+    bool free = false;
+    while (!s_busy.compare_exchange_weak(free, true)) {  // a request that is just being refused
+        free = false;
+        sleep(10);
+    }
+    std::string reason;
+    if (!await_idle([&reason] { return s_pending_kept || !s_guard || s_guard(reason); }, sleep, kRollbackWaitS))
+        ESP_LOGW(TAG, "Still at work after %d s (%s), rolling back now", kRollbackWaitS, reason.c_str());
+    if (s_pending_kept) return;  // the user restarts the device meanwhile: the check runs again
+    if (s_lock) s_lock(true);
+    sleep(200);
+    const esp_err_t err = esp_ota_mark_app_invalid_rollback_and_reboot();
+    ESP_LOGE(TAG, "No rollback (%s), the new firmware goes on running", esp_err_to_name(err));
+    finish(false);
+}
+
 void rollback_task(void*) {
     bool waiting = false;
     const bool healthy = await_healthy(
@@ -884,8 +906,7 @@ void rollback_task(void*) {
         ESP_LOGI(TAG, "New firmware confirmed (valid)");
     } else {
         ESP_LOGE(TAG, "Health check failed -> rolling back to previous firmware");
-        vTaskDelay(pdMS_TO_TICKS(200));
-        esp_ota_mark_app_invalid_rollback_and_reboot();
+        roll_back();
     }
     vTaskDelete(nullptr);
 }
