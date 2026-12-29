@@ -18,9 +18,9 @@ ihre Historie von dort mit.
   Captive Portal, mDNS.
 - **Uhr:** Zeit per NTP, ein DS3231-Modul am I²C-Bus, das sie ohne Netz weiterführt und dessen
   Gang nachgestellt wird, Zeitzonen mit Sommerzeit.
-- **Webserver:** HTTP-API mit Anmeldung (Admin-Passwort, API-Schlüssel, Engineering-Bereich),
-  WebSocket, die Seiten Wartung, Einrichtung und Anmeldung mit ihren Übersetzungen und der
-  gemeinsamen Gestaltung aus dem Brand-Repository.
+- **Webserver:** HTTP-API mit Anmeldung (Admin-Passwort, API-Schlüssel zum Lesen, zum Steuern oder
+  für alles, Engineering-Bereich), WebSocket, die Seiten Wartung, Einrichtung und Anmeldung mit
+  ihren Übersetzungen und der gemeinsamen Gestaltung aus dem Brand-Repository.
 - **Weboberfläche:** der Rahmen für die Seiten eines Geräts: Kopf mit Menü und Umschalter zwischen
   Einfach und Profi, Meldungen, Dialoge, Sprachen, Live-Werte, dazu die Seiten für alles, was der
   Core macht: Einstellungen, Wartung mit Updates und Werksreset, Zugang zum Engineering-Bereich
@@ -110,6 +110,8 @@ startApp({
   ergänzt seine Daten mit `addData()` und bekommt die Live-Werte über `onLive()` aus `lib/api.js`.
 - **Adressen** sind relativ (`api/v1/…`, `ui/…`), damit die Weboberfläche auch hinter einem
   Proxy-Pfad läuft, wie in Home Assistant.
+- **Skripte** laufen nur aus den Dateien der Firmware (Content Security Policy): Attribute mit Code
+  (`onclick="…"`) und Skripte anderer Seiten funktionieren nicht.
 
 `tests/firmware/www/` ist die kleinste Weboberfläche.
 
@@ -128,6 +130,7 @@ sich von Gerät zu Gerät unterscheidet, lesen sie aus dessen Dateien: `CMakeLis
 | `release_notes.py`, `channel_manifest.py` | der Text eines GitHub-Releases aus `CHANGELOG.md` und den Commits, das Manifest des Beta-Kanals |
 | `check_image_size.py` | schlägt fehl, wenn ein Image seinen OTA-Bereich über eine Grenze hinaus füllt |
 | `pack_web.py` | packt Dateien der Webseiten für die Firmware, der Bau ruft es auf |
+| `csp.py` | schreibt die Content Security Policy der Seiten, der Bau ruft es auf |
 | `check_translations.py` | vergleicht die Übersetzungen der Weboberfläche mit den englischen Texten, die des Core und die des Geräts |
 | `third_party_notices.py` | schreibt `THIRD-PARTY-NOTICES.txt` aus den Lizenzdateien aller Teile der Firmware |
 
