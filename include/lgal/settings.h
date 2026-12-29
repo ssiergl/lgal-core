@@ -27,7 +27,7 @@ esp_err_t set_language(const char* code);  // ESP_ERR_INVALID_ARG for an unknown
 led::NightMode led_night();
 esp_err_t set_led_night(const led::NightMode& n);  // ESP_ERR_INVALID_ARG if !led::valid(n)
 
-// Factory reset: erase NVS completely and the data partition "storage",
+// Factory reset: erase NVS completely, the data partition "storage" and the last crash report,
 // then reboot. Does not return. Used by POST /api/v1/system/factory_reset (sysapi.h) and by the
 // device for its button.
 [[noreturn]] void factory_reset();

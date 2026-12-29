@@ -37,6 +37,12 @@ struct NightBlob {
 portMUX_TYPE s_night_mux = portMUX_INITIALIZER_UNLOCKED;
 led::NightMode s_night;
 bool s_night_loaded = false;
+
+// Erases a data partition if the device has it
+void erase_partition(esp_partition_subtype_t subtype, const char* label) {
+    const esp_partition_t* p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, subtype, label);
+    if (p) esp_partition_erase_range(p, 0, p->size);
+}
 }  // namespace
 
 esp_err_t init() {
@@ -151,13 +157,13 @@ void set_factory_reset_hook(void (*prepare)()) { s_reset_hook = prepare; }
 
 void factory_reset() {
     if (s_reset_hook) s_reset_hook();
-    ESP_LOGW(TAG, "Factory reset: erasing NVS and data partition");
+    ESP_LOGW(TAG, "Factory reset: erasing NVS, data partition and crash report");
     ota::keep_pending_on_restart();  // a new firmware is checked again, not rolled back
     nvs_flash_deinit();
     nvs_flash_erase();
-    const esp_partition_t* p =
-        esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "storage");
-    if (p) esp_partition_erase_range(p, 0, p->size);
+    erase_partition(ESP_PARTITION_SUBTYPE_ANY, "storage");
+    // a copy of the memory at the crash: the Wi-Fi password or a sign-in can be in it
+    erase_partition(ESP_PARTITION_SUBTYPE_DATA_COREDUMP, nullptr);
     vTaskDelay(pdMS_TO_TICKS(200));
     esp_restart();
 }

@@ -8,6 +8,13 @@ All notable changes to LGAL Core. The format follows
 [Semantic Versioning](https://semver.org/). The current version is in `idf_component.yml`, and
 every version has a tag `v<version>`.
 
+## Unreleased – 3.2.0
+
+### Fixed
+
+- A factory reset now erases the last crash report too. It is a copy of the memory, so the Wi-Fi
+  password or a sign-in could be in it, and whoever got the device next could have downloaded it.
+
 ## 3.1.0 – 2026-12-28
 
 ### Added
