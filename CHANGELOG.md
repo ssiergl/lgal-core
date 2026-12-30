@@ -39,6 +39,10 @@ every version has a tag `v<version>`.
   without the network and goes on with its work; the light blinks red. After an hour it tries the
   network again, at once when the button is held for 3 seconds or after a power cut. Until now it would
   have restarted again and again. A device with `lgal/start.h` has it (`lgal/emergency.h`).
+- The build settings of all devices (`sdkconfig.defaults`), and the choice of circuit board and module
+  variant (`cmake/device.cmake`, README, "Build"). Every device had a copy of both, and the check for
+  buffer overflows on the stack, for one, was only in the copy of the doser. A device keeps the settings
+  that only it needs; the board's file in `boards/` now also names the header with its pins.
 - `sysapi::restart()` restarts the device the way the maintenance page does, with the hook of the device,
   and `settings::resetting()` tells that a factory reset is at work.
 

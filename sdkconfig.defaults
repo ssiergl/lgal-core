@@ -1,0 +1,77 @@
+# SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# ESP-IDF settings of every LGAL device: an ESP32-S3 module with 16 MB flash and 8 MB octal PSRAM, and
+# what the core needs. cmake/device.cmake reads this file first, then the sdkconfig.defaults of the device
+# and the one of the module variant; what comes later wins. The device sets the target
+# (CONFIG_IDF_TARGET), its names and update addresses (README.md, "Use in a device") and what only it needs.
+#
+# The bootloader keeps its settings (flash, rollback) and the partitions keep their place from the first
+# USB flash on, an update over the network does not change them: they must be final by then.
+
+# Flash 16 MB, QIO 80 MHz; other sizes: variants/ of the device
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+
+# Partitions: the table is a file of the device
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_OFFSET=0x8000
+
+# Octal PSRAM 8 MB
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+
+# TLS (update check, OTA download, MQTT over TLS) allocates in PSRAM: the update check alone took up to
+# ~75 KB of internal RAM, together with a lasting MQTT TLS connection (~35 KB) little would be left. The
+# network stack (lwIP, Wi-Fi, W5500) stays in internal RAM: faster, and the W5500 driver hands its buffers
+# to SPI DMA.
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+
+# OTA: back to the previous firmware when a new one does not start or is not reachable
+# (lgal::ota::start_rollback_guard; bootloader feature)
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# Crash analysis without USB: core dump into its own flash partition, the maintenance page offers it
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y
+
+# Watchdogs: a hanging task leads to a reboot. The idle tasks of both cores are watched, and the tasks
+# that the device adds
+CONFIG_ESP_TASK_WDT_EN=y
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=10
+
+# Buffer overflows on the stack: a check value behind the buffers of a function is tested before it
+# returns. Damaged = crash report and restart, instead of running on with it. The check of FreeRTOS only
+# sees the end of a stack, and only at the next task switch. Costs about 23 KB flash.
+CONFIG_COMPILER_STACK_CHECK_MODE_NORM=y
+
+# FreeRTOS: 1 ms tick, the clock module is measured with it (lgal/rtc.h)
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# Network: DNS servers follow the active interface (LAN or Wi-Fi)
+CONFIG_ESP_NETIF_SET_DNS_PER_DEFAULT_NETIF=y
+
+# Sockets: budget see src/http.cpp (default 10 was too few, accept() failed with ENFILE; 16 too few for two
+# browsers loading at once)
+CONFIG_LWIP_MAX_SOCKETS=25
+# TCP connections (default 16): the HTTP server's 20 plus MQTT and the update check or OTA download. With
+# 16 lwIP refused new connections before the server reached its own limit, so the LRU purge never ran
+# (budget see src/http.cpp)
+CONFIG_LWIP_MAX_ACTIVE_TCP=24
+# SO_LINGER: a WebSocket client that stopped reading is reset instead of closed gracefully, so its unsent
+# frames do not hold RAM for minutes (src/ws.cpp)
+CONFIG_LWIP_SO_LINGER=y
+
+# HTTP server: WebSocket with the Origin check before the handshake; the way back after the sign-in is in
+# the URI
+CONFIG_HTTPD_WS_SUPPORT=y
+CONFIG_HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT=y
+CONFIG_HTTPD_MAX_URI_LEN=256
+
+# Compiler
+CONFIG_COMPILER_OPTIMIZATION_PERF=y

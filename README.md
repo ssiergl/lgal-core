@@ -30,6 +30,8 @@ and keeps its history from there.
 - **MQTT** with TLS, settings, RAM log, event hook, status LED, button, supply voltage.
 - **Start:** the steps that every device takes, in the order the device calls them. After three
   crashes in a row it starts without the network and goes on with its work ([Start](#start)).
+- **Build:** the ESP-IDF settings of all devices, and the choice of the circuit board and the module
+  variant ([Build](#build)).
 
 Everything a device does on its own (its hardware, its API, its pages of the web UI) stays in the
 device repository.
@@ -53,7 +55,7 @@ The device provides:
 | `CONFIG_LGAL_PRODUCT_NAME`: mDNS service name until the device has a name | `sdkconfig.defaults` |
 | `CONFIG_LGAL_LED_ACTIVE_NAME` (e.g. `dosing`): API name of the LED state while the device is at work, `active` by default | `sdkconfig.defaults` |
 | `CONFIG_LGAL_OTA_SOURCE`, `CONFIG_LGAL_OTA_SOURCE_BETA`: release manifests | `sdkconfig.defaults` |
-| `LGAL_BOARD_ID`, `LGAL_BOARD_MODEL`: compile definitions of the board | project `CMakeLists.txt` |
+| The circuit boards with model name and pins, the module variants, the partition table ([Build](#build)) | `boards/`, `variants/`, `partitions.csv` |
 | `CONFIG_LGAL_WEB_UI_DIR` (e.g. `components/webui/www`): folder of its [web UI](#web-ui); without one the start page is the maintenance page | `sdkconfig.defaults` |
 | The [brand repository](https://github.com/ssiergl/lgal-brand) as submodule `brand/` (or `LGAL_BRAND_DIR`) | device repository |
 | Hooks: OTA guard and lock, restart and factory reset, links and info of the maintenance page, its own texts (`sysapi::add_i18n`) | application code |
@@ -61,8 +63,33 @@ The device provides:
 The headers in `include/lgal/` describe each module. The pins that all boards of the series share
 are in `lgal/base_pins.h`, the device names those of its own parts. ESP-IDF 6.1 or newer; the
 managed components are listed in `idf_component.yml`. A minimal device with all of it is
-`tests/firmware/`: its `sdkconfig.defaults` lists the ESP-IDF options the core needs, its
-`main.cpp` starts every module and sets each hook.
+`tests/firmware/`: its `main.cpp` starts every module and sets each hook.
+
+## Build
+
+`cmake/device.cmake` sets up the build of every device the same way. The `CMakeLists.txt` of a device
+includes it before the file of ESP-IDF, which reads the settings right away:
+
+```cmake
+cmake_minimum_required(VERSION 3.22)
+set(BOARD "x1v1" CACHE STRING "Board the firmware is built for, see boards/")
+include(components/lgal_core/cmake/device.cmake)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(lgal_example)
+```
+
+- **Settings:** `sdkconfig.defaults` of the core has what all devices share: flash and PSRAM, the way
+  back after an update, crash report, watchdogs, stack check, network and web server. Then come the
+  `sdkconfig.defaults` of the device and the file of the module variant; what comes later wins. The
+  target (`CONFIG_IDF_TARGET="esp32s3"`) stands in the file of the device, `idf.py` looks for it there.
+- **Module variant** (flash size): `idf.py -B build-N8R8 -DVARIANT=N8R8 build` adds
+  `variants/N8R8.defaults`, which names the flash size and the partition table. Without `VARIANT` the
+  build is for 16 MB flash and `partitions.csv`.
+- **Circuit board:** `idf.py -DBOARD=x1v1 build` reads `boards/x1v1.cmake`. It sets
+  `LGAL_BOARD_MODEL`, the model name, and `LGAL_BOARD_HEADER`, the header with the pins of the device
+  (`#include LGAL_BOARD_HEADER`). The code gets both, and the board ID as `LGAL_BOARD_ID`.
+- **Partition table:** a file of each device, since an update over the network cannot change it. The
+  core needs the partitions of `tests/firmware/partitions.csv`.
 
 ## Start
 

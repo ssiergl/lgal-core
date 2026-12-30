@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Build check: a minimal firmware with the core alone, set up the way a device sets it up
-# (sdkconfig.defaults, board definitions, the brand repository). Needs a checkout of lgal-brand:
+# (cmake/device.cmake, sdkconfig.defaults, boards/, the brand repository). Needs a checkout of lgal-brand:
 #   idf.py -C tests/firmware -DLGAL_BRAND_DIR=<lgal-brand> build
 cmake_minimum_required(VERSION 3.22)
 
@@ -17,7 +17,7 @@ if(NOT DEFINED LGAL_BRAND_DIR)
 endif()
 set(EXTRA_COMPONENT_DIRS "${core_dir}")
 
+set(BOARD "x1v1" CACHE STRING "Board the firmware is built for, see boards/")
+include("${core_dir}/cmake/device.cmake")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-idf_build_set_property(COMPILE_DEFINITIONS "LGAL_BOARD_ID=\"x1v1\"" APPEND)
-idf_build_set_property(COMPILE_DEFINITIONS "LGAL_BOARD_MODEL=\"LGAL Test\"" APPEND)
 project(lgal_core_test)
