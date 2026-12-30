@@ -41,6 +41,8 @@ idf_component_register(
         "src/net_config.cpp"
         "src/mqtt_config.cpp"
         "src/mqtt.cpp"
+        "src/ha_core.cpp"
+        "src/ha.cpp"
         "src/netapi.cpp"
         "src/dns_reply.cpp"
         "src/captive.cpp"

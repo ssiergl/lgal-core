@@ -17,6 +17,7 @@ ${HOST_CXX:-c++} -std=c++20 -O1 -g -fno-omit-frame-pointer -fsanitize=address,un
     src/sha256.cpp \
     src/device_name.cpp \
     src/dns_reply.cpp \
+    src/ha_core.cpp \
     src/json.cpp \
     src/json_reader.cpp \
     src/mqtt_config.cpp \

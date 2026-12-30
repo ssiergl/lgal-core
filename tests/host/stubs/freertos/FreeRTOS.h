@@ -5,3 +5,5 @@
 #include <cstdint>
 typedef uint32_t TickType_t;
 #define pdMS_TO_TICKS(ms) (ms)
+#define pdTRUE 1
+#define pdPASS 1

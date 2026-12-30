@@ -147,7 +147,8 @@ export function MqttCard({ pro }) {
   };
   const base = d.base_topic.trim() || doc.base_topic;
   const defPort = d.tls === 'off' ? 1883 : 8883;
-  const topics = ['status', ...device.topics.state, ...(d.control ? device.topics.control : [])];
+  const topics = [...new Set(['status', 'state', 'update', ...device.topics.state,
+    ...(d.control ? ['update/set', ...device.topics.control] : [])])];
 
   return html`<form class="card mqtt" novalidate onSubmit=${submit}>
     ${head}<${Status} doc=${doc}/>

@@ -5,8 +5,8 @@
 // MQTT client (M6): one broker connection, optionally over TLS (public CA
 // bundle or an uploaded CA certificate). Last will "<base>/status" =
 // "offline" (retained), "online" after each connect. Reconnects on its own.
-// The application publishes its data and handles commands through the
-// callbacks.
+// What a device sends and which commands it takes goes through lgal/ha.h, which
+// sets the callbacks.
 //
 // REST (admin):
 //   GET    /api/v1/mqtt      settings (without password), status, CA info

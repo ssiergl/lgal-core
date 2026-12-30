@@ -23,6 +23,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "lgal/ha.h"
 #include "lgal/http.h"
 #include "lgal/json.h"
 #include "lgal/json_reader.h"
@@ -367,9 +368,15 @@ void write_status(Json& j) {
     j.end();
 }
 
-// "<base>/ota/state" (not retained) and the change hook, whenever the state changes
-void publish_state() {
+// A check or an update has changed something: Home Assistant shows it, and the device may have a hook
+void changed() {
+    ha::notify();
     if (s_change) s_change();
+}
+
+// "<base>/ota/state" (not retained), whenever the state changes
+void publish_state() {
+    changed();
     if (!mqtt::connected()) return;
     Json j;
     write_status(j);
@@ -635,7 +642,7 @@ void store_check(const std::string& url, const char* code, const char* detail, c
     s_next_check_us = esp_timer_get_time() + (code ? kRetryUs : kCheckPeriodUs);
     if (code) ESP_LOGW(TAG, "Update check failed: %s (%s)", code, detail);
     else ESP_LOGI(TAG, "Update source: %s (running %s)%s", rel.version.c_str(), running_version(), available ? ", newer" : "");
-    if (s_change) s_change();
+    changed();
 }
 
 void check_task(void*) {
@@ -687,7 +694,7 @@ const char* start_check() {
         s_rel.checking = false;
         return "no_memory";
     }
-    if (s_change) s_change();
+    changed();
     return nullptr;
 }
 

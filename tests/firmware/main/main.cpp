@@ -4,13 +4,16 @@
 // Build check of the core (tests/firmware): starts every module the way a device does and
 // sets each hook once, so the compiler and the linker see all of the core. The image is not
 // meant for a real device.
+#include <atomic>
 #include <cstring>
 #include <string>
+#include <string_view>
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lgal/events.h"
+#include "lgal/ha.h"
 #include "lgal/http.h"
 #include "lgal/json.h"
 #include "lgal/mqtt.h"
@@ -23,7 +26,7 @@
 namespace {
 
 const char* TAG = "test";
-bool s_busy = false;  // the device's own work, e.g. a running actuator
+std::atomic<bool> s_busy{false};  // the device's own work, e.g. a running actuator
 
 void log_event(const char* code, lgal::events::By, int32_t value) {
     ESP_LOGI(TAG, "Event %s (%ld)", code, static_cast<long>(value));
@@ -58,11 +61,25 @@ const char* on_ping(int, const lgal::JsonValue&, lgal::Json& reply) {
     return nullptr;
 }
 
-void on_connect(lgal::mqtt::Session& s) { s.subscribe(s.base() + "/cmd/#"); }
-
-void on_data(const char* topic, int topic_len, const char*, int data_len, bool) {
-    ESP_LOGI(TAG, "MQTT %.*s (%d bytes)", topic_len, topic, data_len);
+// Home Assistant: what the device adds, a switch with its state and its command
+void add_entities(lgal::ha::Entities& e) {
+    if (lgal::Json* j = e.add("busy", "switch", e.info().control))
+        j->kv("name", "Busy").kv("state_topic", e.topic("busy")).kv("command_topic", e.topic("busy/set")).end();
 }
+
+bool put_topics(lgal::ha::Topics& t) {
+    t.put("busy", s_busy ? "ON" : "OFF");
+    return false;
+}
+
+bool on_command(std::string_view topic, std::string_view payload) {
+    if (topic != "busy/set" || (payload != "ON" && payload != "OFF")) return false;
+    s_busy = payload == "ON";
+    return true;
+}
+
+// A device that adds nothing hands over only its name
+[[maybe_unused]] const lgal::ha::Device kNameOnly{.product = "LGAL Test"};
 
 }  // namespace
 
@@ -88,7 +105,8 @@ extern "C" void app_main(void) {
     lgal::ota::set_lock_hook([](bool locked) { ESP_LOGI(TAG, "OTA lock %d", locked); });
     lgal::ota::set_change_hook([] { lgal::ws::notify(); });
     if (online) {
-        lgal::mqtt::set_handlers(on_connect, on_data);
+        lgal::ha::init({.product = "LGAL Test", .entities = add_entities, .topics = put_topics,
+                        .commands = {"busy/set"}, .command = on_command});
         if (lgal::mqtt::init() != ESP_OK) ESP_LOGE(TAG, "MQTT not available");
     }
     lgal::sysapi::set_home_page(home_page);  // without a web UI; www/ replaces it in web_server()
@@ -98,7 +116,7 @@ extern "C" void app_main(void) {
         lgal::ws::on_message("ping", on_ping);
         lgal::ws::register_handlers(server);
         lgal::http::route(server, "/api/v1/sample", HTTP_GET, get_sample);
-        lgal::sysapi::add_info([](lgal::Json& j) { j.kv("busy", s_busy); });
+        lgal::sysapi::add_info([](lgal::Json& j) { j.kv("busy", s_busy.load()); });
         lgal::sysapi::add_i18n("i18n.add({en:{busy:'The device is busy'},de:{busy:'Das Gerät ist beschäftigt'}});");
     }
 

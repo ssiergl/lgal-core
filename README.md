@@ -27,7 +27,9 @@ and keeps its history from there.
   ([Web UI](#web-ui)).
 - **Updates over the network:** upload, release manifest with stable and beta channel,
   rollback when a new image does not become reachable.
-- **MQTT** with TLS, settings, RAM log, event hook, status LED, button, supply voltage.
+- **MQTT** with TLS, and over it [Home Assistant](#home-assistant): every device announces itself
+  there with its entities.
+- Settings, RAM log, event hook, status LED, button, supply voltage.
 - **Start:** the steps that every device takes, in the order the device calls them. After three
   crashes in a row it starts without the network and goes on with its work ([Start](#start)).
 - **Build:** the ESP-IDF settings of all devices, and the choice of the circuit board and the module
@@ -60,7 +62,7 @@ The device provides:
 | The circuit boards with model name and pins, the module variants, the partition table ([Build](#build)) | `boards/`, `variants/`, `partitions.csv` |
 | `CONFIG_LGAL_WEB_UI_DIR` (e.g. `components/webui/www`): folder of its [web UI](#web-ui); without one the start page is the maintenance page | `sdkconfig.defaults` |
 | The [brand repository](https://github.com/ssiergl/lgal-brand) as submodule `brand/` (or `LGAL_BRAND_DIR`) | device repository |
-| Hooks: OTA guard and lock, restart and factory reset, links and info of the maintenance page, its own texts (`sysapi::add_i18n`) | application code |
+| Hooks: OTA guard and lock, restart and factory reset, links and info of the maintenance page, its own texts (`sysapi::add_i18n`), its entities, topics and commands for [Home Assistant](#home-assistant) | application code |
 
 The headers in `include/lgal/` describe each module. The pins that all boards of the series share
 are in `lgal/base_pins.h`, the device names those of its own parts. ESP-IDF 6.1 or newer; the
@@ -133,6 +135,41 @@ one more crash leads back at once. Three crashes without the network as well mea
 cause, and it starts with it again. A power cut or the button held for 3 seconds ends the emergency
 mode at once. A device that is not set up yet never goes into it (`lgal/emergency.h`).
 
+## Home Assistant
+
+As soon as the settings name an MQTT broker, a device sends its states there and announces itself in Home
+Assistant (MQTT discovery). `lgal/ha.h` does what is the same for all of them: the entities alarm,
+warning, supply voltage and update of the firmware with their topics, the command that installs an
+update, and when which message is due. The device adds its own:
+
+```cpp
+#include "lgal/ha.h"
+using namespace lgal;
+
+void add_entities(ha::Entities& e) {
+    if (Json* j = e.add("level", "sensor"))
+        j->kv("name", "Water level").kv("state_topic", e.topic("tank/level")).kv("unit_of_measurement", "cm").end();
+    // only while the user allows control over MQTT; without it Home Assistant removes the button
+    if (Json* j = e.add("refill", "button", e.info().control))
+        j->kv("name", "Refill").kv("command_topic", e.topic("tank/refill/set")).end();
+}
+
+bool put_topics(ha::Topics& t) {
+    t.put("tank/level", std::to_string(level_cm()));  // only sent when it changed, and every 5 minutes
+    return false;                                     // nothing more to send right now
+}
+
+bool run_command(std::string_view topic, std::string_view payload) {
+    if (topic != "tank/refill/set" || payload != "PRESS") return false;  // is logged as ignored
+    refill();
+    return true;
+}
+```
+
+It hands them over before MQTT starts: `ha::init({.product = "LGAL Example", .entities = add_entities,
+.topics = put_topics, .commands = {"tank/refill/set"}, .command = run_command})`. `ha::set_alarms()`
+says what the device has to report.
+
 ## Web UI
 
 The web UI runs in the browser without a build step: JavaScript modules with
@@ -171,7 +208,7 @@ startApp({
   a message what it stops doing.
 - **Settings:** the page has the cards of the core (appearance, time, status LED, sign-in, network,
   MQTT, API keys, device name). `settings` is a component with the cards of the device, `topics`
-  lists its MQTT topics. The status LED calls the state of the device at work `led.s.active` and
+  lists the MQTT topics it adds. The status LED calls the state of the device at work `led.s.active` and
   `led.n.active`, texts to replace.
 - **Maintenance and engineering:** `busy` tells the update cards when the device is at work.
   `engineering` is a component with the sections of the engineering page, which the core shows once
@@ -208,7 +245,7 @@ between devices they read from its files: `CMakeLists.txt`, `sdkconfig.defaults`
 
 | What | Run |
 |---|---|
-| Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, time zones, clock module, supply voltage, random source, emergency mode; the common start with stand-ins for the other modules | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
+| Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, time zones, clock module, supply voltage, random source, emergency mode; the common start and Home Assistant with stand-ins for the other modules | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
 | Fuzzer of the parsers that see input from outside the device | `tests/fuzz/run.sh [rounds] [seed]` |
 | Static analysis | `tests/lint/cppcheck.sh`, for the web UI ESLint (`tests/lint/eslint.config.js`) and `python3 tools/check_translations.py` |
 | The tools, against a made-up device repository | `python3 -m pytest tests/tools` |

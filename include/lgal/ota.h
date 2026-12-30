@@ -101,7 +101,7 @@ struct ReleaseInfo {
 ReleaseInfo release_info();
 const char* running_version();
 // Called after every check and on every change of the update state (any
-// task): e.g. to republish the Home Assistant update entity.
+// task). Home Assistant does not need it, see lgal/ha.h.
 void set_change_hook(std::function<void()> hook);
 // Installs the newer release of the update source in the background
 // (source e.g. "api"). nullptr = started; otherwise "no_source",

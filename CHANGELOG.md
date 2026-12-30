@@ -18,6 +18,10 @@ every version has a tag `v<version>`.
   (`lgal-meter-ph-xxxx`), and so do the model name in the web UI, the name on the network and
   `GET /api/v1/system/info` (`kind`). It can be changed later by running the tool again: the
   firmware, the settings and the passwords stay. Devices without kinds keep their names.
+- Home Assistant for every device (`lgal/ha.h`, README, "Home Assistant"): over MQTT the device announces
+  itself with its alarm, its warning, its supply voltage and the update of its firmware, sends their
+  states and takes the command that installs an update. It adds its own entities, topics and commands
+  with a few functions. All of this was only in the doser, the next device would have needed a copy.
 
 ## 3.2.0 – 2026-12-30
 

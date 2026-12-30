@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Mutation fuzzer for the parsers of the core that see input from outside the device: the
-// JSON reader, network and MQTT settings, Cookie/Authorization headers, the WebSocket Origin
-// check, query parameters, names and host names, time zone rules, the OTA manifest from the
-// update server, the board ID of an uploaded image and DNS packets in the setup access point
-// (tests/fuzz/run.sh, engine in fuzz.h).
+// JSON reader, network and MQTT settings, topics of MQTT messages, Cookie/Authorization headers,
+// the WebSocket Origin check, query parameters, names and host names, time zone rules, the OTA
+// manifest from the update server, the board ID of an uploaded image and DNS packets in the setup
+// access point (tests/fuzz/run.sh, engine in fuzz.h).
 //
 //   fuzz_core [rounds per target] [seed]
 #include <cstring>
@@ -17,6 +17,7 @@
 #include "lgal/auth_core.h"
 #include "lgal/device_name.h"
 #include "lgal/dns_reply.h"
+#include "lgal/ha_core.h"
 #include "lgal/json.h"
 #include "lgal/json_reader.h"
 #include "lgal/mqtt_config.h"
@@ -110,6 +111,10 @@ void t_strings(const Bytes& b) {
     lgal::mqttcfg::valid_topic(c, 64);
     lgal::mqttcfg::valid_host(c);
     lgal::mqttcfg::looks_like_pem(c, unsigned(s.size()));
+    for (const std::string& base : {std::string("aq/tank"), s.substr(0, s.size() / 2), s}) {
+        const std::string rest(lgal::ha::below(base, s));
+        if (!rest.empty() && base + "/" + rest != s) std::abort();  // only what is below the base topic
+    }
     uint32_t ip;
     lgal::netcfg::parse_ipv4(c, &ip);
     lgal::ota::Version v;
@@ -186,6 +191,7 @@ std::vector<Bytes> string_seeds() {
             bytes("192.168.1.50"),
             bytes("Riff Becken Ä 1"),
             bytes("aq/tank/+/#"),
+            bytes("aq/tank/update/set"),
             bytes("v1.10.0-rc.1"),
             bytes("../../fw.bin?x=1#y"),
             bytes("Riff+Becken%20%C3%A4%2c5"),
