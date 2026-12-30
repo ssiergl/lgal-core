@@ -10,6 +10,15 @@
 
 namespace lgal::ha {
 
+namespace {
+// Names of the entities that every device has
+struct Names {
+    const char *critical, *warning, *supply, *firmware;
+};
+constexpr Names kEn = {"Alarm", "Warning", "Supply voltage", "Firmware"};
+constexpr Names kDe = {"Alarm", "Warnung", "Versorgungsspannung", "Firmware"};
+}  // namespace
+
 Json* Entities::add(const std::string& key, const char* platform, bool exists) {
     const std::string id = info_.id + "_" + key;
     j_.obj(id.c_str()).kv("platform", platform);
@@ -36,22 +45,23 @@ void write_discovery(Json& j, const Info& info, void (*device)(Entities&)) {
     Entities e(j, info);
     if (device) device(e);
 
+    const Names& n = info.german ? kDe : kEn;
     const std::string state = e.topic("state"), update = e.topic("update");
     e.add("critical", "binary_sensor");
-    j.kv("name", "Alarm").kv("device_class", "problem").kv("state_topic", state);
+    j.kv("name", n.critical).kv("device_class", "problem").kv("state_topic", state);
     j.kv("value_template", "{{ 'ON' if value_json.critical else 'OFF' }}").kv("json_attributes_topic", state);
     j.kv("json_attributes_template", "{{ {'conditions': value_json.conditions} | tojson }}").end();
     e.add("warning", "binary_sensor");
-    j.kv("name", "Warning").kv("device_class", "problem").kv("state_topic", state);
+    j.kv("name", n.warning).kv("device_class", "problem").kv("state_topic", state);
     j.kv("value_template", "{{ 'ON' if value_json.warning else 'OFF' }}").end();
     if (info.supply) {
         e.add("supply", "sensor");
-        j.kv("name", "Supply voltage").kv("device_class", "voltage").kv("state_class", "measurement");
+        j.kv("name", n.supply).kv("device_class", "voltage").kv("state_class", "measurement");
         j.kv("unit_of_measurement", "V").kv("suggested_display_precision", 1).kv("entity_category", "diagnostic");
         j.kv("state_topic", state).kv("value_template", "{{ value_json.supply_v }}").end();
     }
     if (e.add("firmware", "update", info.updates)) {
-        j.kv("name", "Firmware").kv("device_class", "firmware").kv("entity_category", "config");
+        j.kv("name", n.firmware).kv("device_class", "firmware").kv("entity_category", "config");
         j.kv("state_topic", update);
         // installs what the update source has, never an address from a message
         if (info.control) j.kv("command_topic", update + "/set").kv("payload_install", "install");

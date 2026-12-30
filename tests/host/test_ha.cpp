@@ -8,6 +8,7 @@
 
 #include "../../src/ha.cpp"
 
+#include <array>
 #include <cstdio>
 #include <map>
 
@@ -43,6 +44,7 @@ static struct World {
     mqtt::DataHandler on_data = nullptr;
     // the device
     std::string name, kind;
+    const char* language = "en";
     ota::Settings update_source;
     ota::ReleaseInfo release;
     ota::Status update;
@@ -114,6 +116,9 @@ const char* start_release_install(const char* source, std::string* reason) {
     return w.install_error;
 }
 }  // namespace ota
+namespace settings {
+const char* language() { return w.language; }
+}  // namespace settings
 namespace supply {
 bool present() { return w.sense; }
 uint32_t millivolts() { return w.mv; }
@@ -129,7 +134,7 @@ static bool g_fitted = true, g_more = false;
 static std::vector<Message> g_commands;
 static void entities(ha::Entities& e) {
     if (Json* j = e.add("total", "sensor", g_fitted))
-        j->kv("name", "Total").kv("state_topic", e.topic("pump/state")).end();
+        j->kv("name", e.info().german ? "Gesamt" : "Total").kv("state_topic", e.topic("pump/state")).end();
 }
 static bool topics(ha::Topics& t) {
     t.put("pump/state", g_fitted ? "{\"ml\":" + std::to_string(g_ml) + "}" : "");
@@ -322,6 +327,17 @@ static void test_discovery() {
         const JsonValue fw = doc["components"]["lgal_test_eeff_firmware"];
         CHECK(str(fw["command_topic"]) == kBase + "/update/set" && str(fw["payload_install"]) == "install");
     }
+    // another language: new names for the same entities; German for now, the others get the English ones
+    for (const auto& [language, warning, supply, total] :
+         {std::array{"de", "Warnung", "Versorgungsspannung", "Gesamt"}, {"fr", "Warning", "Supply voltage", "Total"}}) {
+        w.language = language;
+        sent(30000);
+        const Doc doc(w.retained[kDiscovery]);
+        const JsonValue c = doc["components"];
+        CHECK(str(c["lgal_test_eeff_warning"]["name"]) == warning && str(c["lgal_test_eeff_supply"]["name"]) == supply);
+        CHECK(str(c["lgal_test_eeff_total"]["name"]) == total && str(c["lgal_test_eeff_critical"]["name"]) == "Alarm");
+    }
+    w.language = "en";
     // a kind of the device is another device; the name of the user counts everywhere, except for the ids
     w.kind = "ph";
     w.name = "Reef";

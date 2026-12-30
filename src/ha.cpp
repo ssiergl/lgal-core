@@ -16,6 +16,7 @@
 #include "lgal/device.h"
 #include "lgal/mqtt.h"
 #include "lgal/ota.h"
+#include "lgal/settings.h"
 #include "lgal/supply.h"
 
 namespace lgal::ha {
@@ -109,6 +110,7 @@ Info info(const mqttcfg::Config& c) {
     i.firmware = ota::running_version();
     i.url = "http://" + device::hostname() + ".local/";
     i.base = mqtt::base_topic();
+    i.german = std::strcmp(settings::language(), "de") == 0;
     i.control = c.control;
     i.updates = !ota::settings().source.empty();
     i.supply = supply::present();

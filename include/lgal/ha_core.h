@@ -26,6 +26,7 @@ struct Info {
     std::string firmware;  // version
     std::string url;       // of the web UI
     std::string base;      // base topic
+    bool german = false;   // names of the entities in German, otherwise in English
     bool control = false;  // it takes commands
     bool updates = false;  // it has an update source
     bool supply = false;   // it measures its supply
