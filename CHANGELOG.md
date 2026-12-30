@@ -36,6 +36,11 @@ every version has a tag `v<version>`.
   twice only writes an error into the log. `start::status_light()` takes the reasons for an alarm or a
   warning as well and tells them to Home Assistant.
 
+### Fixed
+
+- Maintenance page (`/recovery`): the field for the firmware file has a name, so a screen reader says what
+  it is for.
+
 ## 3.2.0 – 2026-12-30
 
 ### Added

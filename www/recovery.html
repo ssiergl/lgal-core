@@ -55,8 +55,8 @@ pre.log{margin:12px 0 0;max-height:360px;overflow:auto;padding:10px;border-radiu
 </section>
 
 <section class="card">
-<h2 data-i18n="sec.update"></h2>
-<div class="upload"><input type="file" id="fw" accept=".bin"><button id="up" data-i18n="btn.upload"></button></div>
+<h2 id="uphead" data-i18n="sec.update"></h2>
+<div class="upload"><input type="file" id="fw" accept=".bin" aria-labelledby="uphead"><button id="up" data-i18n="btn.upload"></button></div>
 <progress id="prog" max="100" value="0" hidden></progress>
 <div class="msg" id="upmsg"></div>
 </section>
