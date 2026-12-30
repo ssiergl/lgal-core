@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Builds the firmware of a device for one circuit board and one module variant, in a Debian container,
+# and checks that it fits its OTA slot and that its SBOM can be written.
+name: Firmware
+description: Builds the firmware of a device for one circuit board and module variant
+inputs:
+  board:
+    description: Circuit board, the name of its file in boards/ without .cmake
+    required: true
+  variant:
+    description: Module variant, the name of its file in variants/ without .defaults
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./components/lgal_core/.github/actions/esp-idf
+    - name: Build ${{ inputs.board }} ${{ inputs.variant }}
+      shell: bash
+      env:
+        BOARD: ${{ inputs.board }}
+        VARIANT: ${{ inputs.variant }}
+      run: |
+        . "$IDF_PATH/export.sh"
+        idf.py -B "build-$BOARD-$VARIANT" -DBOARD="$BOARD" -DVARIANT="$VARIANT" build
+    - name: Image size
+      shell: sh
+      env:
+        BUILD: build-${{ inputs.board }}-${{ inputs.variant }}
+      run: python3 components/lgal_core/tools/check_image_size.py "$BUILD"
+    - name: SBOM
+      shell: bash
+      env:
+        BUILD: build-${{ inputs.board }}-${{ inputs.variant }}
+      run: |
+        . "$IDF_PATH/export.sh"
+        pip install -q esp-idf-sbom==1.5.0
+        python components/lgal_core/tools/sbom.py "$BUILD" sbom.spdx.json

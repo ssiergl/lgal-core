@@ -43,6 +43,11 @@ every version has a tag `v<version>`.
   variant (`cmake/device.cmake`, README, "Build"). Every device had a copy of both, and the check for
   buffer overflows on the stack, for one, was only in the copy of the doser. A device keeps the settings
   that only it needs; the board's file in `boards/` now also names the header with its pins.
+- The steps of the CI and of a release as actions for all devices (`.github/actions/`, README, "CI and
+  releases"): host tests, checks, end-to-end tests, firmware, release files, publishing. Every device had
+  a copy of its own. Publishing is a script with tests now (`tools/publish_release.py`): a run that
+  stopped halfway can be started again, and when the beta channel cannot be read, it stays as it is
+  instead of being overwritten.
 - `sysapi::restart()` restarts the device the way the maintenance page does, with the hook of the device,
   and `settings::resetting()` tells that a factory reset is at work.
 

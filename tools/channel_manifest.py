@@ -7,7 +7,7 @@ release.
 
 GitHub's releases/latest skips pre-releases, so the beta channel has its own
 fixed address: the asset manifest.json of the pre-release "channel-beta"
-(.github/workflows/release.yml keeps it up to date). It always names the
+(publish_release.py keeps it up to date with this file). It always names the
 newest version, release candidate or release, and its file addresses point
 into the release of that version (absolute, so no file is uploaded twice).
 
@@ -61,6 +61,29 @@ def compare(a, b):
     return (len(xa) > len(xb)) - (len(xa) < len(xb))
 
 
+def write(manifest, base, out, current=""):
+    """Writes the manifest of the channel to out. False = the channel keeps what it has (current)."""
+    if not base.startswith("https://"):
+        sys.exit("the release download address must be https")
+    doc = json.load(open(manifest))
+    if current and os.path.exists(current):
+        have = json.load(open(current)).get("version", "")
+        if have and compare(doc["version"], have) <= 0:
+            print(f"channel keeps {have} ({doc['version']} is not newer)")
+            return False
+    for b in doc["builds"]:
+        if not b["url"].startswith(("https://", "http://")):
+            b["url"] = base.rstrip("/") + "/" + b["url"]
+    text = json.dumps(doc, separators=(",", ":")) + "\n"
+    if len(text) > MAX_MANIFEST:
+        sys.exit(f"manifest has {len(text)} bytes, the device reads at most {MAX_MANIFEST}")
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    with open(out, "w") as f:
+        f.write(text)
+    print(f"channel now {doc['version']}")
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("manifest")
@@ -68,24 +91,7 @@ def main():
     ap.add_argument("-o", "--out", required=True)
     ap.add_argument("--current", default="")
     a = ap.parse_args()
-    if not a.base.startswith("https://"):
-        sys.exit("the release download address must be https")
-    doc = json.load(open(a.manifest))
-    if a.current and os.path.exists(a.current):
-        have = json.load(open(a.current)).get("version", "")
-        if have and compare(doc["version"], have) <= 0:
-            print(f"channel keeps {have} ({doc['version']} is not newer)")
-            return
-    for b in doc["builds"]:
-        if not b["url"].startswith(("https://", "http://")):
-            b["url"] = a.base.rstrip("/") + "/" + b["url"]
-    text = json.dumps(doc, separators=(",", ":")) + "\n"
-    if len(text) > MAX_MANIFEST:
-        sys.exit(f"manifest has {len(text)} bytes, the device reads at most {MAX_MANIFEST}")
-    os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
-    with open(a.out, "w") as f:
-        f.write(text)
-    print(f"channel now {doc['version']}")
+    write(a.manifest, a.base, a.out, a.current)
 
 
 if __name__ == "__main__":

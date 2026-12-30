@@ -62,37 +62,41 @@ def unwrap(text):
     return "\n".join(out)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("tag")
-    ap.add_argument("--repo", default="")
-    a = ap.parse_args()
-    m = VERSION.match(a.tag)
+def notes(tag, repo=""):
+    m = VERSION.match(tag)
     if not m:
-        sys.exit(f"invalid tag: {a.tag}")
+        sys.exit(f"invalid tag: {tag}")
     base = m[1]
     # without a working git the notes would silently lose the commit list
-    r = subprocess.run(["git", "rev-parse", "--verify", f"{a.tag}^{{commit}}"], capture_output=True, text=True)
+    r = subprocess.run(["git", "rev-parse", "--verify", f"{tag}^{{commit}}"], capture_output=True, text=True)
     if r.returncode != 0:
-        sys.exit(f"git cannot read {a.tag}: {r.stderr.strip()}")
+        sys.exit(f"git cannot read {tag}: {r.stderr.strip()}")
     parts = []
-    if a.tag.lstrip("v") != base:
+    if tag.lstrip("v") != base:
         parts.append(f"**Release candidate of {base}** – for testing; devices on the beta channel are offered it.\n")
     section = changelog_section(base)
     parts.append(unwrap(section) if section else f"No changelog entry for {base} yet.")
 
     # a release is compared with the previous release, not with its own candidates
-    skip_rc = ["--exclude", "v*-*"] if a.tag.lstrip("v") == base else []
-    prev = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", *skip_rc, f"{a.tag}^")
+    skip_rc = ["--exclude", "v*-*"] if tag.lstrip("v") == base else []
+    prev = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", *skip_rc, f"{tag}^")
     if prev:
-        log = git("log", "--no-merges", "--format=- %s (%h)", f"{prev}..{a.tag}")
+        log = git("log", "--no-merges", "--format=- %s (%h)", f"{prev}..{tag}")
         count = len(log.splitlines()) if log else 0
         parts.append(f"\n<details><summary>All changes since {prev} ({count} commits)</summary>\n\n{log}\n\n</details>")
-        if a.repo:
-            parts.append(f"\n**Full comparison:** https://github.com/{a.repo}/compare/{prev}...{a.tag}")
+        if repo:
+            parts.append(f"\n**Full comparison:** https://github.com/{repo}/compare/{prev}...{tag}")
     else:
         parts.append("\nFirst release: the summary above covers every change.")
-    print("\n".join(parts))
+    return "\n".join(parts)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("tag")
+    ap.add_argument("--repo", default="")
+    a = ap.parse_args()
+    print(notes(a.tag, a.repo))
 
 
 if __name__ == "__main__":

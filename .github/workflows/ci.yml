@@ -3,8 +3,8 @@
 
 # Host tests, a short fuzz run, cppcheck, the checks of the web UI, the tests of the Python tools and
 # the build check of a minimal firmware with the core alone on each push to main and each pull
-# request. GitHub only offers Ubuntu runners; every job runs in Debian, ESP-IDF too
-# (.github/actions/esp-idf).
+# request. The steps are the building blocks the devices use as well (.github/actions). GitHub only
+# offers Ubuntu runners; every job runs in Debian, ESP-IDF too.
 name: CI
 on:
   push:
@@ -17,56 +17,25 @@ jobs:
     runs-on: ubuntu-24.04
     container: debian:trixie
     steps:
-      - name: Install clang
+      - name: Install git
         run: |
           apt-get update -qq
-          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-            ca-certificates git clang libclang-rt-dev
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates git
       - uses: actions/checkout@v7
-      - name: Host tests (AddressSanitizer, UndefinedBehaviorSanitizer)
-        run: SAN=1 HOST_CXX=clang++ sh tests/host/run.sh
-      - name: Fuzz parsers (short run)
-        run: HOST_CXX=clang++ sh tests/fuzz/run.sh 20000 1
-  cppcheck:
+      - uses: ./.github/actions/host-tests
+  checks:
     runs-on: ubuntu-24.04
     container: debian:trixie
     steps:
-      - name: Install cppcheck
+      - name: Install git
         run: |
           apt-get update -qq
-          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-            ca-certificates git cppcheck
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates git
       - uses: actions/checkout@v7
-      - name: cppcheck
-        run: sh tests/lint/cppcheck.sh
-  web-ui:
-    runs-on: ubuntu-24.04
-    container: debian:trixie
-    steps:
-      - name: Install Node.js
-        run: |
-          apt-get update -qq
-          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-            ca-certificates git python3 nodejs npm
-      - uses: actions/checkout@v7
-      - name: Translations
-        run: python3 tools/check_translations.py
-      - name: ESLint
-        run: |
-          npm ci --prefix tests/lint --ignore-scripts --no-audit --no-fund
-          tests/lint/node_modules/.bin/eslint -c tests/lint/eslint.config.js www/ui tests/firmware/www
-  tools:
-    runs-on: ubuntu-24.04
-    container: debian:trixie
-    steps:
-      - name: Install pytest
-        run: |
-          apt-get update -qq
-          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-            ca-certificates git python3 python3-pytest
-      - uses: actions/checkout@v7
-      - name: Python tools (pytest)
-        run: python3 -m pytest -q tests/tools
+      - uses: ./.github/actions/checks
+        with:
+          python-tests: tests/tools
+          web-ui: www/ui tests/firmware/www
   firmware:
     runs-on: ubuntu-24.04
     container: debian:trixie

@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Host tests under both sanitizers and a short fuzz run, in a Debian container: tests/host/run.sh and
+# tests/fuzz/run.sh of the repository, a device or the core.
+name: Host tests
+description: Runs the host tests under AddressSanitizer and UndefinedBehaviorSanitizer and a short fuzz run
+runs:
+  using: composite
+  steps:
+    - name: Install clang
+      shell: sh
+      run: |
+        apt-get update -qq
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends clang libclang-rt-dev
+    - name: Host tests (AddressSanitizer, UndefinedBehaviorSanitizer)
+      shell: sh
+      run: SAN=1 HOST_CXX=clang++ sh tests/host/run.sh
+    - name: Fuzz parsers (short run)
+      shell: sh
+      run: HOST_CXX=clang++ sh tests/fuzz/run.sh 20000 1

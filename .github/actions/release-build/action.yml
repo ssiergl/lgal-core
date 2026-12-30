@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Builds the release files of a device for the tag that was pushed (tools/release.sh), in a Debian
+# container, and hands them to release-publish as artifact "dist".
+name: Release files
+description: Builds the release files of a device for the pushed tag
+runs:
+  using: composite
+  steps:
+    - name: Tag matches version.txt
+      shell: sh
+      run: |
+        v="$(tr -d ' \n' < version.txt)"
+        [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match version.txt ($v)"; exit 1; }
+    - uses: ./components/lgal_core/.github/actions/esp-idf
+    - name: Build all boards and variants
+      shell: bash
+      env:
+        NOTES: https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}
+      run: |
+        . "$IDF_PATH/export.sh"
+        pip install -q esp-idf-sbom==1.5.0
+        components/lgal_core/tools/release.sh
+    # pinned to its commit: a tag such as v7 can be moved, and this one handles the firmware every
+    # device installs
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      with:
+        name: dist
+        path: dist/
+        if-no-files-found: error

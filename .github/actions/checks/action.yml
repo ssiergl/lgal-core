@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The checks that need no build, in a Debian container, for a device or the core: cppcheck
+# (tests/lint/cppcheck.sh of the repository), and what the repository names in the inputs. A device
+# without a web UI or without tools of its own leaves them out.
+name: Checks
+description: Runs cppcheck, the tests of the Python tools and the checks of the web UI
+inputs:
+  python-tests:
+    description: Folder with the tests of the Python tools (pytest)
+    default: ""
+  web-ui:
+    description: Folders with the JavaScript of the web UI, separated by spaces (ESLint, translations)
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Install the tools
+      shell: sh
+      run: |
+        apt-get update -qq
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+          cmake cppcheck nodejs npm python3 python3-pytest
+        # where the core is: in a device, or the repository itself
+        if [ -d components/lgal_core ]; then core=components/lgal_core; else core=.; fi
+        echo "LGAL_CORE=$core" >> "$GITHUB_ENV"
+    - name: cppcheck (firmware)
+      shell: sh
+      run: sh tests/lint/cppcheck.sh
+    - name: Python tools (pytest)
+      if: inputs.python-tests != ''
+      shell: sh
+      env:
+        FOLDER: ${{ inputs.python-tests }}
+      run: python3 -m pytest -q "$FOLDER"
+    - name: Translations
+      if: inputs.web-ui != ''
+      shell: sh
+      run: python3 "$LGAL_CORE/tools/check_translations.py"
+    - name: ESLint (web UI)
+      if: inputs.web-ui != ''
+      shell: sh
+      env:
+        FOLDERS: ${{ inputs.web-ui }}
+      # $FOLDERS without quotes: one argument each
+      run: |
+        lint="$LGAL_CORE/tests/lint"
+        npm ci --prefix "$lint" --ignore-scripts --no-audit --no-fund
+        "$lint/node_modules/.bin/eslint" -c "$lint/eslint.config.js" $FOLDERS

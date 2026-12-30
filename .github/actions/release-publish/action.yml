@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Publishes the files of release-build as GitHub release of the pushed tag and updates the beta channel
+# (tools/publish_release.py), in a Debian container. The job needs contents: write and a checkout with
+# fetch-depth: 0, for the commits in the release notes. When it fails, it can be started again.
+name: Publish a release
+description: Publishes the release files of a device and updates its beta channel
+runs:
+  using: composite
+  steps:
+    - name: Install the GitHub CLI
+      shell: sh
+      run: |
+        apt-get update -qq
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates gh python3
+    # pinned to its commit as in release-build
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      with:
+        name: dist
+        path: dist
+    - name: Release and beta channel
+      shell: sh
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        # the container runs as another user than the checkout: let git trust it
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        python3 components/lgal_core/tools/publish_release.py "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"

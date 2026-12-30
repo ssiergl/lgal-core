@@ -31,7 +31,8 @@ and keeps its history from there.
 - **Start:** the steps that every device takes, in the order the device calls them. After three
   crashes in a row it starts without the network and goes on with its work ([Start](#start)).
 - **Build:** the ESP-IDF settings of all devices, and the choice of the circuit board and the module
-  variant ([Build](#build)).
+  variant ([Build](#build)). The steps of the CI and of a release are there as well
+  ([CI and releases](#ci-and-releases)).
 
 Everything a device does on its own (its hardware, its API, its pages of the web UI) stays in the
 device repository.
@@ -195,7 +196,7 @@ between devices they read from its files: `CMakeLists.txt`, `sdkconfig.defaults`
 | `ap_password.py` | computes the values for the label again from the MAC address |
 | `ota_upload.py` | installs a build over the network |
 | `release.sh` | builds the release files of every board and module variant into `dist/`, with the update manifest (`make_manifest.py`) and the SBOM of each build (`sbom.py`) |
-| `release_notes.py`, `channel_manifest.py` | the text of a GitHub release from `CHANGELOG.md` and the commits, the manifest of the beta channel |
+| `publish_release.py` | publishes these files as GitHub release, with a text from `CHANGELOG.md` and the commits (`release_notes.py`), and updates the beta channel (`channel_manifest.py`). A run that stopped halfway can be started again |
 | `check_image_size.py` | fails when an image fills its OTA slot beyond a limit |
 | `pack_web.py` | packs files of the web pages for the firmware, the build calls it |
 | `csp.py` | writes the Content Security Policy of the pages, the build calls it |
@@ -213,9 +214,45 @@ between devices they read from its files: `CMakeLists.txt`, `sdkconfig.defaults`
 | Build check of the minimal device (the folder of the core must be named `lgal_core`) | `idf.py -C tests/firmware -DLGAL_BRAND_DIR=<lgal-brand checkout> build` |
 
 The CI runs all of it on each push and pull request, every job in Debian
-(`.github/workflows/ci.yml`). For the devices: their fuzzer builds on the engine in
-`tests/fuzz/fuzz.h`, their CI installs ESP-IDF with `.github/actions/esp-idf` and checks their web
-UI with the ESLint rules of the core.
+(`.github/workflows/ci.yml`). The fuzzer of a device builds on the engine in `tests/fuzz/fuzz.h`.
+
+## CI and releases
+
+The steps of the CI and of a release are the same for every device and come from the core, as actions
+in `.github/actions/`. The workflows of a device say which of them it runs and with what. Every job
+runs in a Debian container, which needs git for the checkout with the submodules:
+
+```yaml
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install git
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates git
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: ./components/lgal_core/.github/actions/checks
+        with:
+          python-tests: tests/tools
+          web-ui: components/webui/www
+```
+
+| Action | What it does |
+|---|---|
+| `host-tests` | runs `tests/host/run.sh` under both sanitizers and a short round of `tests/fuzz/run.sh` |
+| `checks` | runs `tests/lint/cppcheck.sh`; with `python-tests` the tests of the Python tools in that folder; with `web-ui` ESLint for these folders and the check of the translations |
+| `e2e` | runs the end-to-end tests of the web UI in `tests/e2e` (Playwright) in Chromium, WebKit and Firefox |
+| `firmware` | builds the firmware for one `board` and one `variant`, checks its size and writes its SBOM |
+| `release-build` | builds the files of a release for the pushed tag (`tools/release.sh`) |
+| `release-publish` | publishes them and updates the beta channel (`tools/publish_release.py`). The job needs `contents: write` and a checkout with `fetch-depth: 0` |
+| `esp-idf` | installs ESP-IDF; the actions that build use it |
+
+The workflows of the [doser](https://github.com/ssiergl/lgal-doser/tree/main/.github/workflows) use all
+of them.
 
 ## License
 
