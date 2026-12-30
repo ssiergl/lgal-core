@@ -223,6 +223,36 @@ startApp({
 
 `tests/firmware/www/` is the smallest web UI.
 
+### Pages without a device
+
+`tools/mock/server.py` plays a device on the computer: it serves the pages straight from the working
+tree, so an edit shows after a reload, and answers the API and the WebSocket of the core from memory.
+Name, kinds and web UI come from the files of the device repository:
+
+```sh
+python3 components/lgal_core/tools/mock/server.py   # http://127.0.0.1:8767/
+```
+
+A device with an API of its own adds it in a script, which is then the one to start:
+
+```python
+class Tank(server.Device):
+    def live(self):  # its part of the status message
+        return {"level_cm": 12}
+
+    def route(self, h, method, path, q, body):
+        if (method, path) != ("GET", "/api/v1/tank"):
+            return False
+        h.send(200, {"level_cm": 12})
+        return True
+
+server.serve(Tank())
+```
+
+`class Device` in `server.py` lists all a device can add, `tests/firmware/mock.py` is a complete
+example. The environment sets the state in which the mock starts, for example `MOCK_FACTORY=1` for a
+device before its setup.
+
 ## Tools
 
 The tools in `tools/` work for the device repository in which the core is checked out. What differs
@@ -237,6 +267,7 @@ between devices they read from its files: `CMakeLists.txt`, `sdkconfig.defaults`
 | `release.sh` | builds the release files of every board and module variant into `dist/`, with the update manifest (`make_manifest.py`) and the SBOM of each build (`sbom.py`) |
 | `publish_release.py` | publishes these files as GitHub release, with a text from `CHANGELOG.md` and the commits (`release_notes.py`), and updates the beta channel (`channel_manifest.py`). A run that stopped halfway can be started again |
 | `check_image_size.py` | fails when an image fills its OTA slot beyond a limit |
+| `mock/server.py` | plays a device for its web pages, see "Pages without a device" |
 | `pack_web.py` | packs files of the web pages for the firmware, the build calls it |
 | `csp.py` | writes the Content Security Policy of the pages, the build calls it |
 | `check_translations.py` | compares the translations of the web UI with the English texts, those of the core and of the device |
@@ -249,11 +280,18 @@ between devices they read from its files: `CMakeLists.txt`, `sdkconfig.defaults`
 | Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, time zones, clock module, supply voltage, random source, emergency mode; the common start and Home Assistant with stand-ins for the other modules | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
 | Fuzzer of the parsers that see input from outside the device | `tests/fuzz/run.sh [rounds] [seed]` |
 | Static analysis | `tests/lint/cppcheck.sh`, for the web UI ESLint (`tests/lint/eslint.config.js`) and `python3 tools/check_translations.py` |
-| The tools, against a made-up device repository | `python3 -m pytest tests/tools` |
+| The tools, against a made-up device repository; the mock and the pages against the firmware | `python3 -m pytest tests/tools` |
 | Build check of the minimal device (the folder of the core must be named `lgal_core`) | `idf.py -C tests/firmware -DLGAL_BRAND_DIR=<lgal-brand checkout> build` |
 
 The CI runs all of it on each push and pull request, every job in Debian
-(`.github/workflows/ci.yml`). The fuzzer of a device builds on the engine in `tests/fuzz/fuzz.h`.
+(`.github/workflows/ci.yml`).
+
+A device takes over what the core has, so that its own tests cover only what it adds itself:
+
+- **Fuzzer:** it builds on the engine in `tests/fuzz/fuzz.h`.
+- **API:** `tests/tools/api_contract.py` compares firmware, pages and mock, for the core and for the API of
+  the device. Every address the pages call exists in the firmware, and the mock answers each one with
+  the names and the access the firmware has. The file says how a device takes these tests over.
 
 ## CI and releases
 

@@ -29,6 +29,14 @@ def test_kinds(repo):
     assert device.kinds() == {}
 
 
+def test_board(repo):
+    with (repo / "CMakeLists.txt").open("a") as f:
+        f.write('set(BOARD "x1v1" CACHE STRING "Board the firmware is built for, see boards/")\n')
+    (repo / "boards").mkdir()
+    (repo / "boards" / "x1v1.cmake").write_text('set(LGAL_BOARD_MODEL "LGAL Test 5")\n')
+    assert (device.board(), device.model()) == ("x1v1", "LGAL Test 5")
+
+
 def test_web_ui(repo):
     assert device.web_ui() is None
     (repo / "sdkconfig.defaults").write_text('CONFIG_LGAL_WEB_UI_DIR="components/webui/www"\n')

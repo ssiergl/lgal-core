@@ -23,6 +23,10 @@ every version has a tag `v<version>`.
   states and takes the command that installs an update. It adds its own entities, topics and commands
   with a few functions. Their names are German when the device is set to German, otherwise English. All
   of this was only in the doser, the next device would have needed a copy.
+- A mock of the device for its web pages (`tools/mock/server.py`, README, "Pages without a device"): it
+  serves the pages from the working tree and plays the API and the live values of the core. A device adds
+  its own part with a few functions. The tests in `tests/tools/api_contract.py` compare the firmware, the
+  pages and the mock, for the core and for every device that takes them over.
 
 ### Changed
 

@@ -8,7 +8,7 @@ components/lgal_core, or the folder in LGAL_DEVICE_ROOT.
 What differs from device to device is read from its own files, so that no tool has to know a
 device: the name of the firmware image from project() in CMakeLists.txt, the device type of the
 host name from CONFIG_LGAL_DEVICE_TYPE, the kinds of the device from CONFIG_LGAL_DEVICE_KINDS and the
-folder of the web UI from CONFIG_LGAL_WEB_UI_DIR in sdkconfig.defaults.
+folder of the web UI from CONFIG_LGAL_WEB_UI_DIR in sdkconfig.defaults, the model name from boards/.
 
 Usage: device.py root|project|type     (for shell scripts)
 """
@@ -73,6 +73,16 @@ def kinds() -> dict[str, str]:
 def hostname(short_id: str, kind: str = "") -> str:
     """Factory host name of a device, as in lgal::devname::factory_host: "lgal-meter-ph-eeff"."""
     return "-".join(part for part in ("lgal", device_type(), kind, short_id) if part)
+
+
+def board() -> str:
+    """Board the firmware is built for when none is named: "d5v1"."""
+    return _read("CMakeLists.txt", r'^\s*set\(\s*BOARD\s+"(\w+)"')
+
+
+def model() -> str:
+    """Model name of that board: "LGAL Doser 5"."""
+    return _read(f"boards/{board()}.cmake", r'^\s*set\(\s*LGAL_BOARD_MODEL\s+"([^"]+)"')
 
 
 def web_ui() -> pathlib.Path | None:

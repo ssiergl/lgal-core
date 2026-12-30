@@ -23,6 +23,8 @@
 #include "lgal/sysapi.h"
 #include "lgal/ws.h"
 
+extern const char texts_js_start[] asm("_binary_texts_js_start");
+
 namespace {
 
 const char* TAG = "test";
@@ -36,6 +38,7 @@ esp_err_t home_page(httpd_req_t* req) { return lgal::http::send_json(req, "{\"de
 
 // A route of the device with optional parameters: checked by the core, preset when they are missing
 esp_err_t get_sample(httpd_req_t* req) {
+    if (!lgal::http::authorize(req)) return ESP_OK;  // answered with 401 or 403
     char name[24] = "sample";
     uint8_t level = 1;
     uint32_t ul = 1000;
@@ -54,10 +57,17 @@ esp_err_t get_sample(httpd_req_t* req) {
     return lgal::http::send_json(req, j.c_str());
 }
 
-void write_status(lgal::Json& j) { j.kv("uptime_s", static_cast<int64_t>(xTaskGetTickCount() / configTICK_RATE_HZ)); }
+void write_status(lgal::Json& j) {
+    j.kv("uptime_s", static_cast<int64_t>(xTaskGetTickCount() / configTICK_RATE_HZ)).kv("busy", s_busy.load());
+}
 
-const char* on_ping(int, const lgal::JsonValue&, lgal::Json& reply) {
-    reply.kv("pong", true);
+// A message of its page: {"type":"busy","on":true}
+const char* on_busy(int, const lgal::JsonValue& message, lgal::Json& reply) {
+    bool on = false;
+    if (!message["on"].get(&on)) return "invalid_param";
+    s_busy = on;
+    lgal::ha::notify();
+    reply.kv("busy", on);
     return nullptr;
 }
 
@@ -99,7 +109,7 @@ extern "C" void app_main(void) {
     lgal::start::time_sync();
     lgal::ota::set_guard([](std::string& reason) {
         if (!s_busy) return true;
-        reason = "busy";  // the pages translate it with the texts of add_i18n
+        reason = "busy";  // the pages show the text err.busy
         return false;
     });
     lgal::ota::set_lock_hook([](bool locked) { ESP_LOGI(TAG, "OTA lock %d", locked); });
@@ -109,10 +119,10 @@ extern "C" void app_main(void) {
     lgal::sysapi::set_home_page(home_page);  // without a web UI; www/ replaces it in web_server()
     if (httpd_handle_t server = lgal::start::web_server()) {
         lgal::ws::set_status_writer(write_status);
-        lgal::ws::on_message("ping", on_ping);
+        lgal::ws::on_message("busy", on_busy);
         lgal::http::route(server, "/api/v1/sample", HTTP_GET, get_sample);
         lgal::sysapi::add_info([](lgal::Json& j) { j.kv("busy", s_busy.load()); });
-        lgal::sysapi::add_i18n("i18n.add({en:{busy:'The device is busy'},de:{busy:'Das Gerät ist beschäftigt'}});");
+        lgal::sysapi::add_i18n(texts_js_start);
     }
 
     lgal::start::confirm_update();
