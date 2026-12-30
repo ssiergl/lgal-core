@@ -27,8 +27,9 @@ ihre Historie von dort mit.
   ([Weboberfläche](#weboberfläche)).
 - **Updates über das Netz:** Hochladen, Release-Manifest mit stabilem und Beta-Kanal,
   Rückfall, wenn ein neues Image nicht erreichbar wird.
-- **MQTT** mit TLS, Einstellungen, RAM-Log, Ereignis-Hook, Status-LED, Taster,
-  Versorgungsspannung.
+- **MQTT** mit TLS und darüber [Home Assistant](#home-assistant): Jedes Gerät meldet sich dort selbst
+  mit seinen Entitäten an.
+- Einstellungen, RAM-Log, Ereignis-Hook, Status-LED, Taster, Versorgungsspannung.
 - **Start:** die Schritte, die jedes Gerät geht, in der Reihenfolge, in der das Gerät sie aufruft.
   Nach drei Abstürzen hintereinander startet es ohne Netz und macht mit seiner Arbeit weiter
   ([Start](#start)).
@@ -55,13 +56,14 @@ Das Gerät bringt mit:
 | Was | Wo |
 |---|---|
 | `CONFIG_LGAL_DEVICE_TYPE` (z. B. `doser`): Hostname `lgal-<typ>-xxxx`, MQTT-Namensraum | `sdkconfig.defaults` |
+| `CONFIG_LGAL_DEVICE_KINDS` (z. B. `ph=pH,ec=EC`), nur wenn aus derselben Platine und Firmware mehrere Geräte entstehen: Der Hostname ist dann `lgal-<typ>-<art>-xxxx`, der Modellname `LGAL Meter pH`. `tools/provision.py --kind` hinterlegt, welches ein Gerät ist, und ändert es später | `sdkconfig.defaults` |
 | `CONFIG_LGAL_PRODUCT_NAME`: Name des mDNS-Dienstes, solange das Gerät keinen Namen hat | `sdkconfig.defaults` |
 | `CONFIG_LGAL_LED_ACTIVE_NAME` (z. B. `dosing`): Name des LED-Zustands in der API, solange das Gerät arbeitet, standardmäßig `active` | `sdkconfig.defaults` |
 | `CONFIG_LGAL_OTA_SOURCE`, `CONFIG_LGAL_OTA_SOURCE_BETA`: Release-Manifeste | `sdkconfig.defaults` |
 | Die Platinen mit Modellname und Pins, die Modulvarianten, die Partitionstabelle ([Bauen](#bauen)) | `boards/`, `variants/`, `partitions.csv` |
 | `CONFIG_LGAL_WEB_UI_DIR` (z. B. `components/webui/www`): Ordner seiner [Weboberfläche](#weboberfläche); ohne eine ist die Wartungsseite die Startseite | `sdkconfig.defaults` |
 | Das [Brand-Repository](https://github.com/ssiergl/lgal-brand) als Submodul `brand/` (oder `LGAL_BRAND_DIR`) | Geräte-Repository |
-| Hooks: OTA-Wächter und -Sperre, Neustart und Werksreset, Links und Infos der Wartungsseite, eigene Texte (`sysapi::add_i18n`) | Anwendungscode |
+| Hooks: OTA-Wächter und -Sperre, Neustart und Werksreset, Links und Infos der Wartungsseite, eigene Texte (`sysapi::add_i18n`), eigene Entitäten, Topics und Befehle für [Home Assistant](#home-assistant) | Anwendungscode |
 
 Die Header in `include/lgal/` beschreiben die einzelnen Module. Die Pins, die auf allen Platinen
 der Reihe gleich sind, stehen in `lgal/base_pins.h`, das Gerät nennt nur die seiner eigenen Teile.
@@ -117,6 +119,7 @@ extern "C" void app_main(void) {
     if (powered) start_sensors();          // das Gerät
     lgal::start::network();
     lgal::start::time_sync();
+    lgal::start::mqtt({.product = "LGAL Example"});  // Home Assistant, mit dem, was das Gerät dort ergänzt
     if (httpd_handle_t server = lgal::start::web_server()) register_api(server);  // das Gerät
     lgal::start::confirm_update(works);    // eine neue Firmware zählt erst, wenn works() wahr ist
     lgal::start::watch_button();
@@ -138,6 +141,41 @@ neu; ein weiterer Absturz führt sofort zurück. Drei Abstürze auch ohne Netz h
 daran liegt, dann startet es wieder mit ihm. Stromlos machen oder den Taster 3 Sekunden halten beendet
 den Notbetrieb sofort. Ein Gerät, das noch nicht eingerichtet ist, geht nie hinein
 (`lgal/emergency.h`).
+
+## Home Assistant
+
+Sobald in den Einstellungen ein MQTT-Broker steht, schickt ein Gerät seine Zustände dorthin und meldet
+sich in Home Assistant an (MQTT Discovery). `lgal/ha.h` macht, was dabei bei allen gleich ist: die
+Entitäten Alarm, Warnung, Versorgungsspannung und Update der Firmware mit ihren Topics, den Befehl, der
+ein Update installiert, und wann welche Nachricht fällig ist. Das Gerät ergänzt seine eigenen:
+
+```cpp
+#include "lgal/ha.h"
+using namespace lgal;
+
+void add_entities(ha::Entities& e) {
+    if (Json* j = e.add("level", "sensor"))
+        j->kv("name", "Water level").kv("state_topic", e.topic("tank/level")).kv("unit_of_measurement", "cm").end();
+    // nur solange das Steuern über MQTT erlaubt ist; sonst entfernt Home Assistant den Knopf
+    if (Json* j = e.add("refill", "button", e.info().control))
+        j->kv("name", "Refill").kv("command_topic", e.topic("tank/refill/set")).end();
+}
+
+bool put_topics(ha::Topics& t) {
+    t.put("tank/level", std::to_string(level_cm()));  // geht nur hinaus, wenn es sich ändert, und alle 5 Minuten
+    return false;                                     // gerade nichts weiter zu senden
+}
+
+bool run_command(std::string_view topic, std::string_view payload) {
+    if (topic != "tank/refill/set" || payload != "PRESS") return false;  // steht im Log als nicht beachtet
+    refill();
+    return true;
+}
+```
+
+Es übergibt sie beim [Start](#start): `start::mqtt({.product = "LGAL Example", .entities = add_entities,
+.topics = put_topics, .commands = {"tank/refill/set"}, .command = run_command})`. Alarm und Warnung kommen
+aus `start::status_light()`, Home Assistant sagt also dasselbe wie das Licht.
 
 ## Weboberfläche
 
@@ -177,8 +215,8 @@ startApp({
   ergänzt, zum Beispiel um in einer Meldung zu sagen, was es gerade nicht mehr tut.
 - **Einstellungen:** Die Seite hat die Karten des Core (Darstellung, Uhrzeit, Status-LED, Anmeldung,
   Netzwerk, MQTT, API-Schlüssel, Gerätename). `settings` ist eine Komponente mit den Karten des
-  Geräts, `topics` nennt seine MQTT-Topics. Die Status-LED nennt den Zustand des arbeitenden Geräts
-  `led.s.active` und `led.n.active`, diese Texte sind zum Ersetzen da.
+  Geräts, `topics` nennt die MQTT-Topics, die es ergänzt. Die Status-LED nennt den Zustand des
+  arbeitenden Geräts `led.s.active` und `led.n.active`, diese Texte sind zum Ersetzen da.
 - **Wartung und Engineering:** `busy` sagt den Update-Karten, wann das Gerät arbeitet. `engineering`
   ist eine Komponente mit den Abschnitten der Engineering-Seite, die der Core zeigt, sobald der
   Bereich freigeschaltet ist.
@@ -191,6 +229,37 @@ startApp({
 
 `tests/firmware/www/` ist die kleinste Weboberfläche.
 
+### Seiten ohne Gerät
+
+`tools/mock/server.py` spielt auf dem Rechner ein Gerät: Es liefert die Seiten direkt aus dem
+Arbeitsverzeichnis, eine Änderung ist also nach dem Neuladen zu sehen, und beantwortet die API und den
+WebSocket des Core aus dem Speicher. Name, Arten und Weboberfläche kommen aus den Dateien des
+Geräte-Repositorys:
+
+```sh
+python3 components/lgal_core/tools/mock/server.py   # http://127.0.0.1:8767/
+```
+
+Ein Gerät mit eigener API ergänzt sie in einem Skript, das man dann statt dessen startet:
+
+```python
+class Tank(server.Device):
+    def live(self):  # sein Teil der Statusnachricht
+        return {"level_cm": 12}
+
+    def route(self, h, method, path, q, body):
+        if (method, path) != ("GET", "/api/v1/tank"):
+            return False
+        h.send(200, {"level_cm": 12})
+        return True
+
+server.serve(Tank())
+```
+
+`class Device` in `server.py` nennt alles, was ein Gerät ergänzen kann, `tests/firmware/mock.py` ist ein
+vollständiges Beispiel. Umgebungsvariablen legen fest, in welchem Zustand es startet, zum Beispiel
+`MOCK_FACTORY=1` für ein Gerät vor der Einrichtung.
+
 ## Werkzeuge
 
 Die Werkzeuge in `tools/` arbeiten für das Geräte-Repository, in dem der Core ausgecheckt ist. Was
@@ -199,12 +268,13 @@ sich von Gerät zu Gerät unterscheidet, lesen sie aus dessen Dateien: `CMakeLis
 
 | Werkzeug | Was es macht |
 |---|---|
-| `provision.py` | schreibt nach dem ersten Flashen über USB das Gerätegeheimnis und die Version der Platine in die Werkspartition und gibt die Werte für den Aufkleber aus; ein Gerät kann eigene Zahlen ergänzen (Klasse `Value`) |
+| `provision.py` | schreibt nach dem ersten Flashen über USB das Gerätegeheimnis, die Art des Geräts und die Version der Platine in die Werkspartition, oder später, um sie zu ändern, und gibt die Werte für den Aufkleber aus; ein Gerät kann eigene Zahlen ergänzen (Klasse `Value`) |
 | `ap_password.py` | berechnet die Werte für den Aufkleber noch einmal aus der MAC-Adresse |
 | `ota_upload.py` | installiert einen Build über das Netz |
 | `release.sh` | baut die Release-Dateien jeder Platine und Modulvariante nach `dist/`, mit dem Update-Manifest (`make_manifest.py`) und der SBOM jedes Builds (`sbom.py`) |
 | `publish_release.py` | veröffentlicht diese Dateien als GitHub-Release, mit einem Text aus `CHANGELOG.md` und den Commits (`release_notes.py`), und bringt den Beta-Kanal auf Stand (`channel_manifest.py`). Bleibt ein Lauf auf halbem Weg stehen, kann man ihn einfach noch einmal starten |
 | `check_image_size.py` | schlägt fehl, wenn ein Image seinen OTA-Bereich über eine Grenze hinaus füllt |
+| `mock/server.py` | spielt ein Gerät für seine Webseiten, siehe „Seiten ohne Gerät“ |
 | `pack_web.py` | packt Dateien der Webseiten für die Firmware, der Bau ruft es auf |
 | `csp.py` | schreibt die Content Security Policy der Seiten, der Bau ruft es auf |
 | `check_translations.py` | vergleicht die Übersetzungen der Weboberfläche mit den englischen Texten, die des Core und die des Geräts |
@@ -214,14 +284,38 @@ sich von Gerät zu Gerät unterscheidet, lesen sie aus dessen Dateien: `CMakeLis
 
 | Was | Aufruf |
 |---|---|
-| Host-Tests der Teile ohne ESP-IDF-Aufrufe: JSON, Anmeldung, Query-Parameter, Netzwerk- und MQTT-Einstellungen, DNS-Antworten, Namen, WebSocket, OTA-Manifest, Zeitzonen, Uhrenmodul, Versorgungsspannung, Zufallsquelle, Notbetrieb; der gemeinsame Start mit Ersatz für die anderen Module | `tests/host/run.sh` (`SAN=1`: mit AddressSanitizer und UndefinedBehaviorSanitizer) |
+| Host-Tests der Teile ohne ESP-IDF-Aufrufe: JSON, Anmeldung, Query-Parameter, Netzwerk- und MQTT-Einstellungen, DNS-Antworten, Namen, WebSocket, OTA-Manifest, Zeitzonen, Uhrenmodul, Versorgungsspannung, Zufallsquelle, Notbetrieb; der gemeinsame Start und Home Assistant mit Ersatz für die anderen Module | `tests/host/run.sh` (`SAN=1`: mit AddressSanitizer und UndefinedBehaviorSanitizer) |
 | Fuzzer der Parser, die Eingaben von außerhalb des Geräts sehen | `tests/fuzz/run.sh [Runden] [Seed]` |
 | Statische Analyse | `tests/lint/cppcheck.sh`, für die Weboberfläche ESLint (`tests/lint/eslint.config.js`) und `python3 tools/check_translations.py` |
-| Die Werkzeuge, an einem ausgedachten Geräte-Repository | `python3 -m pytest tests/tools` |
+| Die Werkzeuge, an einem ausgedachten Geräte-Repository; das nachgestellte Gerät und die Seiten gegen die Firmware | `python3 -m pytest tests/tools` |
+| Die Seiten im Browser, mit dem nachgestellten Gerät: Chromium, WebKit (Safari, iPhone) und Firefox | Playwright, siehe `tests/e2e/playwright.config.js` |
 | Build-Prüfung des minimalen Geräts (der Ordner des Core muss `lgal_core` heißen) | `idf.py -C tests/firmware -DLGAL_BRAND_DIR=<Checkout von lgal-brand> build` |
 
 Das CI führt alles bei jedem Push und Pull Request aus, jeden Job unter Debian
-(`.github/workflows/ci.yml`). Der Fuzzer eines Geräts baut auf der Engine in `tests/fuzz/fuzz.h` auf.
+(`.github/workflows/ci.yml`).
+
+Ein Gerät übernimmt, was der Core dafür hat, und prüft selbst nur noch, was es ergänzt:
+
+- **Fuzzer:** Er baut auf der Engine in `tests/fuzz/fuzz.h` auf.
+- **API:** `tests/tools/api_contract.py` vergleicht Firmware, Seiten und nachgestelltes Gerät, für den Core
+  und für die API des Geräts. Jede Adresse, die die Seiten aufrufen, gibt es in der Firmware, und das
+  nachgestellte Gerät beantwortet jede mit den Namen und den Rechten, die auch die Firmware hat. Wie ein
+  Gerät diese Tests übernimmt, steht in der Datei.
+- **Browser:** Die Seiten des Core werden hier geprüft, ein Gerät prüft seine eigenen auf dieselbe Weise.
+  Seine `tests/e2e/playwright.config.js` nennt das Skript seines nachgestellten Geräts, die Tests liegen
+  in `tests/e2e/specs/`, und eine `package.json` daneben sagt `"type": "module"`. Mit `fixtures.js` des
+  Core bekommt jeder Test ein eigenes nachgestelltes Gerät, eingerichtet und angemeldet, und schlägt fehl,
+  wenn die Seite einen Fehler meldet; `checks.js` prüft die Barrierefreiheit und ob alles auf ein Handy
+  passt. Playwright wird einmal installiert, im Core; wie man es startet, steht in `config.js`.
+
+```js
+import { expect, open, test } from '../../../components/lgal_core/tests/e2e/fixtures.js';
+
+test('the level is shown', async ({ page }) => {
+  await open(page);
+  await expect(page.getByText('12 cm')).toBeVisible();
+});
+```
 
 ## CI und Releases
 
@@ -252,7 +346,7 @@ jobs:
 |---|---|
 | `host-tests` | führt `tests/host/run.sh` mit beiden Sanitizern aus und eine kurze Runde von `tests/fuzz/run.sh` |
 | `checks` | führt `tests/lint/cppcheck.sh` aus; mit `python-tests` die Tests der Python-Werkzeuge in diesem Ordner; mit `web-ui` ESLint für diese Ordner und die Prüfung der Übersetzungen |
-| `e2e` | führt die Ende-zu-Ende-Tests der Weboberfläche in `tests/e2e` (Playwright) in Chromium, WebKit und Firefox aus |
+| `e2e` | führt die Browser-Tests der Weboberfläche in `tests/e2e` (Playwright) in Chromium, WebKit und Firefox aus |
 | `firmware` | baut die Firmware für eine Platine (`board`) und eine Modulvariante (`variant`), prüft ihre Größe und schreibt ihre SBOM |
 | `release-build` | baut die Dateien eines Releases für den gepushten Tag (`tools/release.sh`) |
 | `release-publish` | veröffentlicht sie und bringt den Beta-Kanal auf Stand (`tools/publish_release.py`). Der Job braucht `contents: write` und einen Checkout mit `fetch-depth: 0` |
