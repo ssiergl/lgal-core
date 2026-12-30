@@ -12,14 +12,22 @@ passwords again later from the MAC alone. The firmware reads the secret at
 every start; neither the factory reset nor an OTA update touches the partition.
 
 --board-rev also stores the revision of the circuit board, 1.0 without it.
+--kind stores which kind of the device it is, for a device that is built in
+several (CONFIG_LGAL_DEVICE_KINDS); its host name and its model name show it.
 
 Run it after the firmware flash: a merged image (…-full.bin written at 0x0)
 also overwrites "fctry", so provision again with the same values. Needs the
 ESP-IDF environment (export.sh).
 
+To change the kind or the board revision later, run it again with all values:
+it writes the whole partition and nothing else, so the firmware, the settings
+and, with the same master, the passwords stay. Another kind means another
+host name: the device then needs a new label.
+
 Usage:
     tools/provision.py -p /dev/cu.usbmodem1101
     tools/provision.py -p /dev/cu.usbmodem1101 --board-rev 1.1
+    tools/provision.py -p /dev/cu.usbmodem1101 --kind ph
     tools/provision.py -p /dev/cu.usbmodem1101 --master-file /path/to/master
     tools/provision.py --mac AA:BB:CC:DD:EE:FF --dry-run   # only build and print
 """
@@ -41,6 +49,7 @@ import device  # noqa: E402
 PARTITION = "fctry"
 NAMESPACE = "lgal"
 KEY = "secret"
+KIND = "kind"
 
 
 class Value(typing.NamedTuple):
@@ -98,9 +107,11 @@ def read_mac(port) -> bytes:
     return ap_password.parse_mac(m.group(1))
 
 
-def nvs_rows(secret: str, numbers: typing.Dict[str, int]) -> str:
-    """Input of nvs_partition_gen.py: the secret and the numbers by key."""
+def nvs_rows(secret: str, kind: str, numbers: typing.Dict[str, int]) -> str:
+    """Input of nvs_partition_gen.py: the secret, the kind of the device ("" = none) and the numbers by key."""
     rows = f"key,type,encoding,value\n{NAMESPACE},namespace,,\n{KEY},data,string,{secret}\n"
+    if kind:
+        rows += f"{KIND},data,string,{kind}\n"
     return rows + "".join(f"{key},data,u8,{n}\n" for key, n in numbers.items())
 
 
@@ -128,10 +139,13 @@ def main(device_values: typing.Sequence[Value] = ()) -> None:
     ap.add_argument("--mac", help="base MAC instead of reading it from the device")
     ap.add_argument("--master-file", default=str(ap_password.MASTER_FILE),
                     help="manufacturer master (default: factory.secret)")
+    if kinds := device.kinds():
+        ap.add_argument("--kind", choices=kinds, required=True, help="which kind of the device it is")
     for v in values:
         ap.add_argument(v.option, dest=v.key, help=v.help)
     ap.add_argument("--dry-run", action="store_true", help="build the partition image, write nothing")
     args = ap.parse_args()
+    kind = args.kind if kinds else ""
     if not args.port and not (args.dry_run and args.mac):
         sys.exit("--port is needed (or --mac with --dry-run)")
     try:
@@ -146,7 +160,7 @@ def main(device_values: typing.Sequence[Value] = ()) -> None:
 
     with tempfile.TemporaryDirectory() as tmp:
         image = pathlib.Path(tmp) / "fctry.bin"
-        nvs_image(nvs_rows(secret, numbers), size, image)
+        nvs_image(nvs_rows(secret, kind, numbers), size, image)
         if args.dry_run:
             print(f"Partition image ok ({image.stat().st_size} bytes for 0x{offset:X}), nothing written.")
         else:
@@ -155,7 +169,7 @@ def main(device_values: typing.Sequence[Value] = ()) -> None:
     for v in values:
         print(v.report(numbers.get(v.key)))
     print()
-    ap_password.print_label(mac, secret, engineering=True)
+    ap_password.print_label(mac, secret, engineering=True, kind=kind)
 
 
 if __name__ == "__main__":

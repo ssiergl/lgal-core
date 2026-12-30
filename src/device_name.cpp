@@ -96,4 +96,11 @@ std::string effective(const char* name, const char* host, const std::string& fal
     return s.empty() ? fallback : s;
 }
 
+std::string factory_host(std::string_view type, std::string_view kind, std::string_view id) {
+    std::string s = "lgal-";
+    s += type;
+    if (!kind.empty()) (s += '-') += kind;
+    return (s += '-') += id;
+}
+
 }  // namespace lgal::devname

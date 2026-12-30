@@ -11,6 +11,17 @@ menu "LG Aquatic Life Core"
             hostname (lgal-<type>-xxxx), the MQTT namespace lg-aquatic-life/<type>/<id>/
             and the mDNS service. Must not be empty.
 
+    config LGAL_DEVICE_KINDS
+        string "Kinds of the device"
+        default ""
+        help
+            Set by a device that is built in several kinds from the same board and
+            firmware, in its sdkconfig.defaults: a list of "<id>=<text>", e.g.
+            "ph=pH,ec=EC,temp=Temp". tools/provision.py --kind stores after the first
+            USB flash which one a device is, and changes it later. The id goes into
+            the host name (lgal-<type>-<id>-xxxx) and with it into the MQTT topics,
+            the text into the model name ("LGAL Meter pH"). Empty = no kinds.
+
     config LGAL_PRODUCT_NAME
         string "Product name (mDNS service name without a device name)"
         default "LG Aquatic Life"

@@ -174,6 +174,7 @@ const std::string& board_version() {
     static const std::string v = "1.1";
     return v;
 }
+std::string with_kind(const char* name) { return std::string(name) + " A"; }
 }  // namespace device
 namespace auth {
 esp_err_t init() { return call("auth"), ESP_OK; }
@@ -361,7 +362,7 @@ static void test_normal() {
     CHECK(g_run.eth && !g_run.net.ap_active);  // set up and with LAN: no setup Wi-Fi
     CHECK(count("tcpip") == 0);
     CHECK(!g_run.light[State::Boot]);
-    CHECK(logged("System ready (LGAL Test, board x1v1 v1.1)"));
+    CHECK(logged("System ready (LGAL Test A, board x1v1 v1.1)"));
     CHECK(info() == R"({"board_rev":"1.1","supply":{"state":"ok","volts":24.0}})");
     CHECK(!run(24 * 3600));
     CHECK(count("outputs off") == 0);

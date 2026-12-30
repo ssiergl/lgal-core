@@ -83,11 +83,35 @@ static void test_effective() {
     CHECK(effective("\xF0\x9F\x90\xA0", "", def) == def);
 }
 
+// A device that is built in several kinds: names and the check of the list when building
+static void test_kinds() {
+    constexpr const char* kKinds = "ph=pH,ec=EC,temp=Temp";
+    CHECK(kind_text(kKinds, "ph") == "pH" && kind_text(kKinds, "ec") == "EC" && kind_text(kKinds, "temp") == "Temp");
+    for (const char* unknown : {"", "p", "pH", "te", "temp1", "ph=pH", "pH,ec", "ec=EC,temp"})
+        CHECK(kind_text(kKinds, unknown).empty());
+    CHECK(kind_text("", "ph").empty() && kind_text("", "").empty());
+    CHECK(kind_text("a=One of two,b=x=y", "a") == "One of two" && kind_text("a=One of two,b=x=y", "b") == "x=y");
+
+    CHECK(factory_host("doser", "", "eeff") == "lgal-doser-eeff");
+    CHECK(factory_host("meter", "ph", "eeff") == "lgal-meter-ph-eeff");
+
+    static_assert(valid_kinds("meter", "ph=pH,ec=EC,temp=Temp"));
+    CHECK(valid_kinds("doser", "") && valid_kinds("meter", kKinds) && valid_kinds("meter", "a=b"));
+    for (const char* bad : {",", "ph", "ph=", "=pH", "ph=pH,", ",ph=pH", "ph=pH,,ec=EC", "pH=pH", "p h=pH", "p-h=pH",
+                            "ph=pH,ph=EC", "ph=pH,ec=EC,ph=pH", "ph=pH,ec"})
+        CHECK(!valid_kinds("meter", bad));
+    // the longest one that still fits into the host name
+    const std::string type(10, 't'), fits(kHostMax - factory_host(type, "", "eeff").size() - 1, 'k');
+    CHECK(factory_host(type, fits, "eeff").size() == kHostMax && valid_host(factory_host(type, fits, "eeff").c_str()));
+    CHECK(valid_kinds(type, fits + "=K") && !valid_kinds(type, fits + "k=K") && !valid_kinds(type, "a=A," + fits + "k=K"));
+}
+
 int main() {
     test_names();
     test_hosts();
     test_slug();
     test_effective();
+    test_kinds();
     std::printf("\n%d checks, %d failures\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

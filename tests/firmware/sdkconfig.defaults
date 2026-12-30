@@ -7,6 +7,7 @@ CONFIG_IDF_TARGET="esp32s3"
 CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
 # test values for the core's own options (Kconfig); the device type must not be empty
 CONFIG_LGAL_DEVICE_TYPE="test"
+CONFIG_LGAL_DEVICE_KINDS="a=A,b=B"
 CONFIG_LGAL_PRODUCT_NAME="LG Aquatic Life Test"
 CONFIG_LGAL_WEB_UI_DIR="www"
 CONFIG_LGAL_OTA_SOURCE="https://example.invalid/releases/latest/download/manifest.json"

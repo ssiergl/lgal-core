@@ -8,13 +8,25 @@ import sys
 import pytest
 
 import device
-from conftest import TOOLS
+from conftest import KINDS, TOOLS
 
 
 def test_reads_the_device_repository():
     assert device.project() == "lgal_test"
     assert device.device_type() == "test"
     assert device.name() == "LGAL Test"
+
+
+def test_kinds(repo):
+    assert device.kinds() == {} and device.hostname("eeff") == "lgal-test-eeff"
+    settings = repo / "sdkconfig.defaults"
+    settings.write_text(settings.read_text() + KINDS)
+    assert device.kinds() == {"ph": "pH", "ec": "EC", "temp": "Temp"}
+    assert device.hostname("eeff", "ph") == "lgal-test-ph-eeff"
+    settings.write_text('CONFIG_LGAL_DEVICE_KINDS=""\n')
+    assert device.kinds() == {}
+    settings.unlink()  # the core on its own
+    assert device.kinds() == {}
 
 
 def test_web_ui(repo):

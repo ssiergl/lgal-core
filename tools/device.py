@@ -7,8 +7,8 @@ components/lgal_core, or the folder in LGAL_DEVICE_ROOT.
 
 What differs from device to device is read from its own files, so that no tool has to know a
 device: the name of the firmware image from project() in CMakeLists.txt, the device type of the
-host name from CONFIG_LGAL_DEVICE_TYPE and the folder of the web UI from CONFIG_LGAL_WEB_UI_DIR in
-sdkconfig.defaults.
+host name from CONFIG_LGAL_DEVICE_TYPE, the kinds of the device from CONFIG_LGAL_DEVICE_KINDS and the
+folder of the web UI from CONFIG_LGAL_WEB_UI_DIR in sdkconfig.defaults.
 
 Usage: device.py root|project|type     (for shell scripts)
 """
@@ -55,13 +55,30 @@ def device_type() -> str:
     return _read("sdkconfig.defaults", r'^CONFIG_LGAL_DEVICE_TYPE="([^"]+)"')
 
 
-def web_ui() -> pathlib.Path | None:
-    """Folder of the web UI of the device, None for one without (and for a core on its own)."""
+def _optional(key: str) -> str:
+    """Value of a text option in sdkconfig.defaults, "" when it is not set (and for a core on its own)."""
     path = ROOT / "sdkconfig.defaults"
     if not path.is_file():
-        return None
-    m = re.search(r'^CONFIG_LGAL_WEB_UI_DIR="([^"]+)"', path.read_text(encoding="utf-8"), re.M)
-    return ROOT / m[1] if m else None
+        return ""
+    m = re.search(rf'^{key}="([^"]*)"', path.read_text(encoding="utf-8"), re.M)
+    return m[1] if m else ""
+
+
+def kinds() -> dict[str, str]:
+    """Kinds the device is built in, id and text: {"ph": "pH", "ec": "EC"}, {} for a device without."""
+    listed = _optional("CONFIG_LGAL_DEVICE_KINDS")
+    return dict(one.split("=", 1) for one in listed.split(",")) if listed else {}
+
+
+def hostname(short_id: str, kind: str = "") -> str:
+    """Factory host name of a device, as in lgal::devname::factory_host: "lgal-meter-ph-eeff"."""
+    return "-".join(part for part in ("lgal", device_type(), kind, short_id) if part)
+
+
+def web_ui() -> pathlib.Path | None:
+    """Folder of the web UI of the device, None for one without (and for a core on its own)."""
+    folder = _optional("CONFIG_LGAL_WEB_UI_DIR")
+    return ROOT / folder if folder else None
 
 
 if __name__ == "__main__":

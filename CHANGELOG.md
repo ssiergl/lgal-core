@@ -8,6 +8,17 @@ All notable changes to LGAL Core. The format follows
 [Semantic Versioning](https://semver.org/). The current version is in `idf_component.yml`, and
 every version has a tag `v<version>`.
 
+## Unreleased – 3.3.0
+
+### Added
+
+- Kinds of a device: when several devices are built from the same board and firmware, such as a meter
+  for pH and one for conductivity, `CONFIG_LGAL_DEVICE_KINDS` lists them, and `tools/provision.py
+  --kind` stores which one a device is. Its host name and its MQTT topics tell it
+  (`lgal-meter-ph-xxxx`), and so do the model name in the web UI, the name on the network and
+  `GET /api/v1/system/info` (`kind`). It can be changed later by running the tool again: the
+  firmware, the settings and the passwords stay. Devices without kinds keep their names.
+
 ## 3.2.0 – 2026-12-30
 
 ### Added

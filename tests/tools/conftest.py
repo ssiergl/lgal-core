@@ -21,6 +21,9 @@ ota_0,      app,  ota_0,    0x20000,  0x100000
 """
 
 
+KINDS = 'CONFIG_LGAL_DEVICE_KINDS="ph=pH,ec=EC,temp=Temp"\n'  # of a device that is built in several
+
+
 @pytest.fixture(autouse=True)
 def repo(tmp_path_factory, monkeypatch):
     root = tmp_path_factory.mktemp("device")
@@ -30,3 +33,10 @@ def repo(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(device, "ROOT", root)
     monkeypatch.setenv("LGAL_DEVICE_ROOT", str(root))  # for tools started as a process
     return root
+
+
+@pytest.fixture
+def kinds(repo):
+    """The same repository, of a device in several kinds."""
+    with (repo / "sdkconfig.defaults").open("a") as f:
+        f.write(KINDS)

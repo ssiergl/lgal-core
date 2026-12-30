@@ -67,6 +67,25 @@ def test_a_device_adds_its_own_number(dry_run):
     assert len(rows) == 1 and "Color: white\nBoard revision: 1.0\n" in out
 
 
+@pytest.mark.usefixtures("kinds")
+def test_kind(dry_run, capsys):
+    rows, out = dry_run("--kind", "ec", "--board-rev", "1.1")
+    assert rows[1:] == ["kind,data,string,ec", "board_rev,data,u8,11"]
+    assert "Device     : LGAL Test EC\n" in out and "Hostname   : lgal-test-ec-eeff.local\n" in out
+    # never without it: a device that is provisioned again would lose its kind unnoticed
+    for options, said in ((), "--kind"), (("--kind", "EC"), "invalid choice"):
+        with pytest.raises(SystemExit):
+            dry_run(*options)
+        assert said in capsys.readouterr().err
+
+
+def test_no_kind_for_a_device_without_kinds(dry_run):
+    with pytest.raises(SystemExit):
+        dry_run("--kind", "ph")
+    rows, out = dry_run()
+    assert len(rows) == 1 and "Device" not in out and "Hostname   : lgal-test-eeff.local\n" in out
+
+
 def test_a_wrong_number_stops_before_anything_is_written(dry_run):
     with pytest.raises(SystemExit):
         dry_run("--color", "green", values=[COLOR])

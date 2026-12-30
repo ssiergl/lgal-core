@@ -25,10 +25,11 @@ constexpr const char* kNs = "lgal";
 constexpr const char* kFactory = "fctry";  // factory partition, untouched by the factory reset
 constexpr const char* kKeySecret = "secret";
 constexpr const char* kKeyBoardRev = "board_rev";
+constexpr const char* kKeyKind = "kind";
 constexpr const char* kKeyName = "dev_name";
 constexpr const char* kKeyHost = "dev_host";
 
-std::string s_mac, s_short, s_default, s_ssid, s_pass, s_eng, s_board_version;
+std::string s_mac, s_short, s_default, s_ssid, s_pass, s_eng, s_board_version, s_kind;
 uint8_t s_board_rev = 10;
 bool s_created = false;
 // written by the HTTP task, read everywhere: copies under the lock
@@ -107,9 +108,28 @@ uint8_t load_board_rev() {
     }
     return rev < 10 ? 10 : rev;
 }
+
+// Kind of the device, also after load_secret()
+std::string load_kind() {
+    std::string kind;
+    nvs_handle_t h;
+    if (nvs_open_from_partition(kFactory, kNs, NVS_READONLY, &h) == ESP_OK) {
+        kind = read_str(h, kKeyKind, devname::kHostMax);
+        nvs_close(h);
+    }
+    if (kind.empty()) {
+        if (CONFIG_LGAL_DEVICE_KINDS[0]) ESP_LOGW(TAG, "No kind provisioned (tools/provision.py --kind)");
+    } else if (devname::kind_text(CONFIG_LGAL_DEVICE_KINDS, kind).empty()) {
+        ESP_LOGE(TAG, "The factory partition names the kind '%s', this firmware has none like it", kind.c_str());
+        kind.clear();
+    }
+    return kind;
+}
 }  // namespace
 
 static_assert(sizeof(CONFIG_LGAL_DEVICE_TYPE) > 1, "set CONFIG_LGAL_DEVICE_TYPE in the device's sdkconfig.defaults");
+static_assert(devname::valid_kinds(CONFIG_LGAL_DEVICE_TYPE, CONFIG_LGAL_DEVICE_KINDS),
+              "CONFIG_LGAL_DEVICE_KINDS: \"<id>=<text>,…\" with short ids of a-z and 0-9");
 
 void init() {
     uint8_t mac[6] = {};
@@ -120,7 +140,6 @@ void init() {
     s_mac = tmp;
     snprintf(tmp, sizeof(tmp), "%02x%02x", mac[4], mac[5]);
     s_short = tmp;
-    s_default = std::string("lgal-") + CONFIG_LGAL_DEVICE_TYPE + "-" + s_short;
     snprintf(tmp, sizeof(tmp), "LG-Aquatic-Life-Setup-%02X%02X", mac[4], mac[5]);
     s_ssid = tmp;
 
@@ -134,6 +153,8 @@ void init() {
     s_board_rev = load_board_rev();
     snprintf(tmp, sizeof(tmp), "%u.%u", s_board_rev / 10u, s_board_rev % 10u);
     s_board_version = tmp;
+    s_kind = load_kind();
+    s_default = devname::factory_host(CONFIG_LGAL_DEVICE_TYPE, s_kind, s_short);
 
     s_mx = xSemaphoreCreateMutex();
     nvs_handle_t h;
@@ -191,5 +212,13 @@ bool secret_created() { return s_created; }
 
 uint8_t board_rev() { return s_board_rev; }
 const std::string& board_version() { return s_board_version; }
+
+const std::string& kind() { return s_kind; }
+
+std::string with_kind(const char* name) {
+    std::string s = name;
+    if (!s_kind.empty()) (s += ' ') += devname::kind_text(CONFIG_LGAL_DEVICE_KINDS, s_kind);
+    return s;
+}
 
 }  // namespace lgal::device

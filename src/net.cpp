@@ -706,7 +706,7 @@ esp_err_t init_wifi() {
 // mDNS service name: the name of the device, else the product
 std::string instance_name() {
     const std::string n = device::name();
-    return n.empty() ? std::string(CONFIG_LGAL_PRODUCT_NAME) : n;
+    return n.empty() ? device::with_kind(CONFIG_LGAL_PRODUCT_NAME) : n;
 }
 
 void init_mdns() {

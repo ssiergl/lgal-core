@@ -171,10 +171,11 @@ esp_err_t get_info(httpd_req_t* req) {
     snprintf(wip_str, sizeof(wip_str), IPSTR, IP2STR(&wip));
 
     bool coredump = esp_core_dump_image_check() == ESP_OK;
+    const std::string& kind = device::kind();  // left out by a device without kinds
 
     char buf[1400];
     snprintf(buf, sizeof(buf),
-             "{\"device\":{\"vendor\":\"LG Aquatic Life\",\"model\":\"" LGAL_BOARD_MODEL "\","
+             "{\"device\":{\"vendor\":\"LG Aquatic Life\",\"model\":\"%s\",%s%s%s"
              "\"board\":\"" LGAL_BOARD_ID "\",\"hostname\":\"%s\","
              "\"mac\":\"%s\",\"setup_completed\":%s},"
              "\"firmware\":{\"project\":\"%s\",\"version\":\"%s\",\"idf\":\"%s\",\"built\":\"%s %s\","
@@ -183,7 +184,8 @@ esp_err_t get_info(httpd_req_t* req) {
              "\"heap_min_free\":%u,\"heap_largest_block\":%u,\"psram_free\":%u,\"coredump\":%s},"
              "\"network\":{\"active\":\"%s\",\"eth_present\":%s,\"eth_link\":%s,\"eth_ip\":%s%s%s,"
              "\"wlan\":\"%s\",\"wlan_ip\":%s%s%s,\"ap_active\":%s,\"ap_clients\":%d}}",
-             device::hostname().c_str(), device::mac_str().c_str(),
+             device::with_kind(LGAL_BOARD_MODEL).c_str(), kind.empty() ? "" : "\"kind\":\"", kind.c_str(),
+             kind.empty() ? "" : "\",", device::hostname().c_str(), device::mac_str().c_str(),
              settings::setup_completed() ? "true" : "false", app->project_name, app->version,
              esp_get_idf_version(), app->date, app->time, running ? running->label : "?",
              ota_state_str(ota_state), last_invalid ? "\"" : "", last_invalid ? last_invalid->label : "null",

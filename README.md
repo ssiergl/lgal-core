@@ -53,6 +53,7 @@ The device provides:
 | What | Where |
 |---|---|
 | `CONFIG_LGAL_DEVICE_TYPE` (e.g. `doser`): host name `lgal-<type>-xxxx`, MQTT namespace | `sdkconfig.defaults` |
+| `CONFIG_LGAL_DEVICE_KINDS` (e.g. `ph=pH,ec=EC`), only when several devices are built from the same board and firmware: the host name is then `lgal-<type>-<kind>-xxxx`, the model name `LGAL Meter pH`. `tools/provision.py --kind` stores which one a device is and changes it later | `sdkconfig.defaults` |
 | `CONFIG_LGAL_PRODUCT_NAME`: mDNS service name until the device has a name | `sdkconfig.defaults` |
 | `CONFIG_LGAL_LED_ACTIVE_NAME` (e.g. `dosing`): API name of the LED state while the device is at work, `active` by default | `sdkconfig.defaults` |
 | `CONFIG_LGAL_OTA_SOURCE`, `CONFIG_LGAL_OTA_SOURCE_BETA`: release manifests | `sdkconfig.defaults` |
@@ -192,7 +193,7 @@ between devices they read from its files: `CMakeLists.txt`, `sdkconfig.defaults`
 
 | Tool | What it does |
 |---|---|
-| `provision.py` | writes the device secret and the revision of the circuit board into the factory partition after the first USB flash and prints the values for the label; a device can add numbers of its own (class `Value`) |
+| `provision.py` | writes the device secret, the kind of the device and the revision of the circuit board into the factory partition after the first USB flash, or later to change them, and prints the values for the label; a device can add numbers of its own (class `Value`) |
 | `ap_password.py` | computes the values for the label again from the MAC address |
 | `ota_upload.py` | installs a build over the network |
 | `release.sh` | builds the release files of every board and module variant into `dist/`, with the update manifest (`make_manifest.py`) and the SBOM of each build (`sbom.py`) |

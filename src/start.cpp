@@ -73,7 +73,8 @@ void print_banner() {
     // Deliberately printf instead of ESP_LOG: ends up only on the serial console (first USB flash), not
     // in the RAM log available over the network
     printf("\n========================================================\n");
-    printf(" %s · Firmware %s\n", CONFIG_LGAL_PRODUCT_NAME, esp_app_get_description()->version);
+    printf(" %s · Firmware %s\n", device::with_kind(CONFIG_LGAL_PRODUCT_NAME).c_str(),
+           esp_app_get_description()->version);
     printf(" Board       : %s v%s\n", LGAL_BOARD_ID, device::board_version().c_str());
     printf(" MAC         : %s\n", device::mac_str().c_str());
     printf(" Hostname    : %s.local\n", device::hostname().c_str());
@@ -259,7 +260,8 @@ void watch_button() {
 void ready() {
     vTaskDelay(pdMS_TO_TICKS(1500));  // let the fade-in finish
     led::set(led::State::Boot, false);
-    ESP_LOGI(TAG, "System ready (%s, board %s v%s)", LGAL_BOARD_MODEL, LGAL_BOARD_ID, device::board_version().c_str());
+    ESP_LOGI(TAG, "System ready (%s, board %s v%s)", device::with_kind(LGAL_BOARD_MODEL).c_str(), LGAL_BOARD_ID,
+             device::board_version().c_str());
 }
 
 void poll(bool busy) {

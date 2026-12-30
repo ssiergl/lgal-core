@@ -79,11 +79,15 @@ def derive(mac: bytes, secret: str, label: bytes = b"LGAL-AP", chars: int = 12) 
     return "".join(ALPHABET[b % 31] for b in digest[:chars])
 
 
-def print_label(mac: bytes, secret: str, engineering: bool) -> None:
+def print_label(mac: bytes, secret: str, engineering: bool, kind: str = "") -> None:
+    kinds = device.kinds()
+    if kind:
+        print(f"Device     : {device.name()} {kinds[kind]}")
     print(f"MAC        : {mac.hex(':').upper()}")
     print(f"Setup Wi-Fi: LG-Aquatic-Life-Setup-{mac[4]:02X}{mac[5]:02X}")
     print(f"Password   : {derive(mac, secret)}  (setup Wi-Fi, first login, password recovery)")
-    print(f"Hostname   : lgal-{device.device_type()}-{mac[4]:02x}{mac[5]:02x}.local")
+    unknown = "" if kind or not kinds else f"<{'|'.join(kinds)}>"  # only the device itself knows it
+    print(f"Hostname   : {device.hostname(f'{mac[4]:02x}{mac[5]:02x}', kind or unknown)}.local")
     if engineering:
         print(f"Engineering: {derive(mac, secret, b'LGAL-ENG', 16)}  (manufacturer only, not on the label)")
 
@@ -95,9 +99,11 @@ def main() -> None:
     ap.add_argument("--secret", nargs="?", const="",
                     help="the device secret itself (64 hex digits) instead of the master; asked for without a value")
     ap.add_argument("--engineering", action="store_true", help="also print the engineering key")
+    if kinds := device.kinds():
+        ap.add_argument("--kind", choices=kinds, default="", help="kind of the device, for its host name")
     args = ap.parse_args()
     mac = parse_mac(args.mac)
-    print_label(mac, secret_from_args(args, mac), args.engineering)
+    print_label(mac, secret_from_args(args, mac), args.engineering, args.kind if kinds else "")
 
 
 if __name__ == "__main__":

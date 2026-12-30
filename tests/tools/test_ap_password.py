@@ -62,3 +62,15 @@ def test_label_names_the_device_type(capsys):
     assert "LG-Aquatic-Life-Setup-E4F5" in out and "jr5rf4tqe4ax" in out
     assert "lgal-test-e4f5.local" in out  # CONFIG_LGAL_DEVICE_TYPE of the device repository
     assert "nufkq664m949efry" not in out  # the engineering key only on demand
+
+
+@pytest.mark.usefixtures("kinds")
+def test_label_names_the_kind(monkeypatch, capsys):
+    for options, host in (["--kind", "ph"], "lgal-test-ph-e4f5"), ([], "lgal-test-<ph|ec|temp>-e4f5"):
+        monkeypatch.setattr(sys, "argv", ["ap_password.py", "A0:B1:C2:D3:E4:F5", "--secret", "test-secret", *options])
+        ap_password.main()
+        out = capsys.readouterr().out
+        assert f"Hostname   : {host}.local\n" in out and ("Device     : LGAL Test pH\n" in out) == bool(options)
+    monkeypatch.setattr(sys, "argv", ["ap_password.py", "A0:B1:C2:D3:E4:F5", "--secret", "test-secret", "--kind", "x"])
+    with pytest.raises(SystemExit):
+        ap_password.main()
