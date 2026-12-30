@@ -3,6 +3,7 @@
 
 #include "lgal/settings.h"
 
+#include <atomic>
 #include <cstring>
 
 #include "esp_log.h"
@@ -24,6 +25,7 @@ constexpr const char* kKeyLanguage = "lang";
 constexpr const char* kKeyLedNight = "led_night";
 char s_lang[4] = "";  // cache, empty = not loaded yet
 void (*s_reset_hook)() = nullptr;
+std::atomic<bool> s_resetting{false};
 
 // LED night mode: read by the main loop, written by the HTTP task
 struct NightBlob {
@@ -154,8 +156,10 @@ esp_err_t set_led_night(const led::NightMode& n) {
 }
 
 void set_factory_reset_hook(void (*prepare)()) { s_reset_hook = prepare; }
+bool resetting() { return s_resetting; }
 
 void factory_reset() {
+    s_resetting = true;
     if (s_reset_hook) s_reset_hook();
     ESP_LOGW(TAG, "Factory reset: erasing NVS, data partition and crash report");
     ota::keep_pending_on_restart();  // a new firmware is checked again, not rolled back

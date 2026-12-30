@@ -59,5 +59,7 @@ void set_home_page(esp_err_t (*send)(httpd_req_t* req));
 // its own, e.g. to stop the actuators: the device restarts when it returns, at the
 // earliest 1 s after the answer.
 void set_restart_hook(void (*prepare)());
+// The same restart, asked for by the device itself: the hook, then the restart
+[[noreturn]] void restart();
 
 }  // namespace lgal::sysapi

@@ -34,5 +34,7 @@ esp_err_t set_led_night(const led::NightMode& n);  // ESP_ERR_INVALID_ARG if !le
 // Called first in factory_reset(), e.g. to stop the actuators and to clear what the device keeps
 // elsewhere, as in an EEPROM.
 void set_factory_reset_hook(void (*prepare)());
+// factory_reset() is at work and restarts the device: nothing else may restart it before
+bool resetting();
 
 }  // namespace lgal::settings

@@ -28,6 +28,8 @@ and keeps its history from there.
 - **Updates over the network:** upload, release manifest with stable and beta channel,
   rollback when a new image does not become reachable.
 - **MQTT** with TLS, settings, RAM log, event hook, status LED, button, supply voltage.
+- **Start:** the steps that every device takes, in the order the device calls them. After three
+  crashes in a row it starts without the network and goes on with its work ([Start](#start)).
 
 Everything a device does on its own (its hardware, its API, its pages of the web UI) stays in the
 device repository.
@@ -61,6 +63,46 @@ are in `lgal/base_pins.h`, the device names those of its own parts. ESP-IDF 6.1 
 managed components are listed in `idf_component.yml`. A minimal device with all of it is
 `tests/firmware/`: its `sdkconfig.defaults` lists the ESP-IDF options the core needs, its
 `main.cpp` starts every module and sets each hook.
+
+## Start
+
+`lgal/start.h` has the steps that every device takes from power-on to its loop. The device calls
+them in its `app_main` and puts its own in between, so the order stays readable there:
+
+```cpp
+#include "lgal/start.h"
+
+extern "C" void app_main(void) {
+    outputs_off();                         // the device: safe before anything else
+    lgal::start::basics();                 // light, log, settings, names, sign-in
+    lgal::start::Supply supply;
+    supply.limits = {.missing_mv = 12000, .low_mv = 20000};
+    supply.lost = outputs_off;             // the supply went away while the device runs
+    const bool powered = lgal::start::check_supply(supply);
+    lgal::start::clock_module();
+    if (powered) start_sensors();          // the device
+    lgal::start::network();
+    lgal::start::time_sync();
+    if (httpd_handle_t server = lgal::start::web_server()) register_api(server);  // the device
+    lgal::start::confirm_update(works);    // a new firmware only counts once works() is true
+    lgal::start::watch_button();
+    lgal::start::ready();
+    for (;;) {
+        lgal::start::poll(busy());         // supply and emergency mode
+        lgal::start::status_light(alarm(), warning());
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+}
+```
+
+A part that does not start is only missing, the device goes on without it: LAN or Wi-Fi, the clock
+module, the web server. **Emergency mode:** when a device crashes three times in a row, each time
+less than 10 minutes after its start, it starts without the network and all that belongs to it (LAN,
+Wi-Fi, web server, MQTT, updates), because that is where most can go wrong. It goes on with its work,
+the light blinks red. After an hour, as soon as the device is not busy, it restarts with the network;
+one more crash leads back at once. Three crashes without the network as well mean that it is not the
+cause, and it starts with it again. A power cut or the button held for 3 seconds ends the emergency
+mode at once. A device that is not set up yet never goes into it (`lgal/emergency.h`).
 
 ## Web UI
 
@@ -137,7 +179,7 @@ between devices they read from its files: `CMakeLists.txt`, `sdkconfig.defaults`
 
 | What | Run |
 |---|---|
-| Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, time zones, clock module, supply voltage, random source | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
+| Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, time zones, clock module, supply voltage, random source, emergency mode; the common start with stand-ins for the other modules | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
 | Fuzzer of the parsers that see input from outside the device | `tests/fuzz/run.sh [rounds] [seed]` |
 | Static analysis | `tests/lint/cppcheck.sh`, for the web UI ESLint (`tests/lint/eslint.config.js`) and `python3 tools/check_translations.py` |
 | The tools, against a made-up device repository | `python3 -m pytest tests/tools` |

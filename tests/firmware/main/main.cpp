@@ -2,39 +2,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Build check of the core (tests/firmware): starts every module the way a device does and
-// sets each hook once, so the compiler and the linker see all of the core. The pins are those
-// of the LGAL base (lgal/base_pins.h); the image is not meant for a real device.
+// sets each hook once, so the compiler and the linker see all of the core. The image is not
+// meant for a real device.
 #include <cstring>
 #include <string>
 
 #include "esp_log.h"
-#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "lgal/auth.h"
-#include "lgal/base_pins.h"
-#include "lgal/button.h"
-#include "lgal/captive.h"
-#include "lgal/device.h"
-#include "lgal/entropy.h"
 #include "lgal/events.h"
 #include "lgal/http.h"
-#include "lgal/i2c_bus.h"
 #include "lgal/json.h"
-#include "lgal/led.h"
-#include "lgal/logbuf.h"
 #include "lgal/mqtt.h"
-#include "lgal/net.h"
-#include "lgal/netapi.h"
 #include "lgal/ota.h"
-#include "lgal/rtc.h"
-#include "lgal/rtc_trim.h"
 #include "lgal/settings.h"
-#include "lgal/setup.h"
-#include "lgal/supply.h"
+#include "lgal/start.h"
 #include "lgal/sysapi.h"
-#include "lgal/timesync.h"
-#include "lgal/webfiles.h"
 #include "lgal/ws.h"
 
 namespace {
@@ -84,68 +67,19 @@ void on_data(const char* topic, int topic_len, const char*, int data_len, bool) 
 }  // namespace
 
 extern "C" void app_main(void) {
-    lgal::entropy::init();
-    lgal::led::Config led{};
-    led.red = lgal::base::kLedRed;
-    led.green = lgal::base::kLedGreen;
-    led.blue = lgal::base::kLedBlue;
-    lgal::led::init(led);
-
-    lgal::logbuf::init();
-    ESP_ERROR_CHECK(lgal::settings::init());
-    lgal::device::init();
-    lgal::auth::init();
+    lgal::start::basics();
     lgal::events::set_hook(log_event);
-
-    lgal::supply::Config supply{};
-    supply.gpio = lgal::base::kSupplySense;
-    supply.divider = lgal::base::kSupplyDivider;
-    supply.limits = {.missing_mv = 12000, .low_mv = 20000};
-    lgal::supply::init(supply);
-    // without its supply the rail of the board is only back-fed through the pins: LAN stays off
-    const bool powered = lgal::supply::boot_state() != lgal::supply::State::Missing;
-
-    lgal::net::EthConfig eth{};
-    eth.spi_host = lgal::base::kEthSpiHost;
-    eth.mosi = lgal::base::kEthMosi;
-    eth.miso = lgal::base::kEthMiso;
-    eth.sclk = lgal::base::kEthSclk;
-    eth.cs = lgal::base::kEthCs;
-    eth.int_gpio = lgal::base::kEthInt;
-    eth.clock_mhz = CONFIG_LGAL_ETH_SPI_CLOCK_MHZ;
-    eth.enabled = powered;
-    ESP_ERROR_CHECK(lgal::net::init(eth));
-    lgal::captive::start();
-    lgal::i2c::Config i2c{};
-    i2c.sda = lgal::base::kI2cSda;
-    i2c.scl = lgal::base::kI2cScl;
-    // a board starts without its clock module too: the time then comes from NTP alone
-    if (powered && (lgal::i2c::init(i2c) != ESP_OK || lgal::rtc::init() != ESP_OK)) ESP_LOGW(TAG, "No clock module");
-    lgal::rtc_trim::init();
-    lgal::timesync::init(lgal::rtc_trim::hooks(), CONFIG_LGAL_TIMEZONE, CONFIG_LGAL_NTP_SERVER);
-    lgal::mqtt::set_handlers(on_connect, on_data);
-    if (lgal::mqtt::init() != ESP_OK) ESP_LOGE(TAG, "MQTT not available");
-    if (!lgal::settings::setup_completed()) lgal::net::start_setup_ap(false);
-
-    ESP_ERROR_CHECK(lgal::http::start());
-    httpd_handle_t server = lgal::http::handle();
-    lgal::auth::register_handlers(server);
-    lgal::sysapi::register_handlers(server);
-    lgal::netapi::register_handlers(server);
-    lgal::mqtt::register_handlers(server);
-    lgal::captive::register_handlers(server);
-    lgal::setup::register_handlers(server);
-    lgal::sysapi::set_home_page(home_page);  // without a web UI; www/ replaces it in the next line
-    lgal::webfiles::register_handlers(server);
-    lgal::ws::set_status_writer(write_status);
-    lgal::ws::on_message("ping", on_ping);
-    lgal::ws::register_handlers(server);
-    lgal::http::route(server, "/api/v1/sample", HTTP_GET, get_sample);
-    lgal::sysapi::add_link("setup", "Setup wizard", "/setup");
-    lgal::sysapi::add_info([](lgal::Json& j) { j.kv("board_rev", lgal::device::board_version()); });
-    lgal::sysapi::add_i18n("i18n.add({en:{busy:'The device is busy'},de:{busy:'Das Gerät ist beschäftigt'}});");
-    lgal::sysapi::set_restart_hook([] { ESP_LOGI(TAG, "Restart"); });
     lgal::settings::set_factory_reset_hook([] { ESP_LOGI(TAG, "Factory reset"); });
+    lgal::sysapi::set_restart_hook([] { ESP_LOGI(TAG, "Restart"); });
+
+    lgal::start::Supply supply;
+    supply.limits = {.missing_mv = 12000, .low_mv = 20000};
+    supply.lost = [] { ESP_LOGW(TAG, "Outputs off"); };
+    lgal::start::check_supply(supply);
+    if (!lgal::start::clock_module()) ESP_LOGW(TAG, "No clock module");
+
+    const bool online = lgal::start::network();
+    lgal::start::time_sync();
     lgal::ota::set_guard([](std::string& reason) {
         if (!s_busy) return true;
         reason = "busy";  // the pages translate it with the texts of add_i18n
@@ -153,24 +87,27 @@ extern "C" void app_main(void) {
     });
     lgal::ota::set_lock_hook([](bool locked) { ESP_LOGI(TAG, "OTA lock %d", locked); });
     lgal::ota::set_change_hook([] { lgal::ws::notify(); });
-    lgal::ota::register_handlers(server);
-    lgal::ota::start_rollback_guard([] { return lgal::http::handle() != nullptr; });
+    if (online) {
+        lgal::mqtt::set_handlers(on_connect, on_data);
+        if (lgal::mqtt::init() != ESP_OK) ESP_LOGE(TAG, "MQTT not available");
+    }
+    lgal::sysapi::set_home_page(home_page);  // without a web UI; www/ replaces it in web_server()
+    if (httpd_handle_t server = lgal::start::web_server()) {
+        lgal::mqtt::register_handlers(server);
+        lgal::ws::set_status_writer(write_status);
+        lgal::ws::on_message("ping", on_ping);
+        lgal::ws::register_handlers(server);
+        lgal::http::route(server, "/api/v1/sample", HTTP_GET, get_sample);
+        lgal::sysapi::add_info([](lgal::Json& j) { j.kv("busy", s_busy); });
+        lgal::sysapi::add_i18n("i18n.add({en:{busy:'The device is busy'},de:{busy:'Das Gerät ist beschäftigt'}});");
+    }
 
-    lgal::button::Config btn{};
-    btn.gpio = lgal::base::kButton;
-    btn.on_setup_ap = [] { lgal::net::start_setup_ap(true); };
-    btn.on_factory_reset = [] { lgal::settings::factory_reset(); };
-    lgal::button::init(btn);
-
-    vTaskDelay(pdMS_TO_TICKS(1500));
-    lgal::led::set(lgal::led::State::Boot, false);
-    ESP_LOGI(TAG, "%s (board %s v%s) ready", LGAL_BOARD_MODEL, LGAL_BOARD_ID, lgal::device::board_version().c_str());
+    lgal::start::confirm_update();
+    lgal::start::watch_button();
+    lgal::start::ready();
     for (;;) {
-        if (lgal::supply::poll())
-            ESP_LOGW(TAG, "Supply %s (%lu mV)", lgal::supply::state_name(lgal::supply::state()),
-                     static_cast<unsigned long>(lgal::supply::millivolts()));
-        // the supply came back: LAN and clock module start again with the device
-        if (lgal::supply::returned() && lgal::supply::state() != lgal::supply::State::Missing) esp_restart();
+        lgal::start::poll(s_busy);
+        lgal::start::status_light(false, false);
         vTaskDelay(pdMS_TO_TICKS(500));
     }
 }

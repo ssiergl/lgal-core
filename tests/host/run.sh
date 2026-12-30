@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Builds and runs the host tests of the core (no ESP-IDF needed): each suite with the
-# sources it tests, the parts of the core without ESP-IDF calls.
+# sources it tests, the parts of the core without ESP-IDF calls. Only the common start has some;
+# tests/host/stubs stands in for them.
 #   tests/host/run.sh        tests
 #   SAN=1 tests/host/run.sh  under AddressSanitizer and UndefinedBehaviorSanitizer
 #   HOST_CXX=clang++ …       other compiler (default c++)
@@ -25,7 +26,7 @@ suite() {
     for s in "$@"; do srcs="$srcs src/$s"; done
     echo
     # shellcheck disable=SC2086  # $CXX and $srcs are word lists
-    $CXX -I include "tests/host/test_$name.cpp" $srcs -o "$OUT/$name"
+    $CXX -I include -I tests/host/stubs "tests/host/test_$name.cpp" $srcs -o "$OUT/$name"
     "$OUT/$name"
 }
 
@@ -43,5 +44,6 @@ suite rtc rtc_core.cpp
 suite rtc_trim rtc_trim_core.cpp
 suite supply supply_core.cpp
 suite emergency emergency.cpp
+suite start start.cpp emergency.cpp supply_core.cpp json.cpp
 suite webfiles webfiles_core.cpp
 suite entropy

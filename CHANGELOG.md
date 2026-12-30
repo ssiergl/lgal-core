@@ -30,6 +30,17 @@ every version has a tag `v<version>`.
   `key_not_allowed`. In the firmware `http::authorize()` lets every key read and asks for control
   when a request changes something, the new `http::authorize_full()` is for what needs everything,
   and the WebSocket messages of a device need control.
+- A common start for all devices (`lgal/start.h`): light, log, settings, sign-in, supply, clock module,
+  network, time, web server with its pages, the check of a new firmware and the button. Every device
+  had these steps as a copy of its own, and a fix reached only one of them. A device calls them in the
+  order it needs and puts its own steps in between; a part that does not start no longer keeps the
+  device from its work.
+- Emergency mode: after three crashes in a row, each within 10 minutes after the start, the device starts
+  without the network and goes on with its work; the light blinks red. After an hour it tries the
+  network again, at once when the button is held for 3 seconds or after a power cut. Until now it would
+  have restarted again and again. A device with `lgal/start.h` has it (`lgal/emergency.h`).
+- `sysapi::restart()` restarts the device the way the maintenance page does, with the hook of the device,
+  and `settings::resetting()` tells that a factory reset is at work.
 
 ### Changed
 

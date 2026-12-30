@@ -8,7 +8,8 @@
 // kCrashes crashes in a row the device starts without it. If it crashes as often there, the network is
 // not the cause, and it starts with it again: a device nobody can reach would be no gain then.
 //
-// The device keeps the count in the RTC memory: a restart leaves it as it is, a power cut clears it.
+// The common start (lgal/start.h) keeps the count in the RTC memory: a restart leaves it as it is, a
+// power cut clears it.
 
 #include <cstdint>
 
