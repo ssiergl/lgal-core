@@ -27,6 +27,10 @@ every version has a tag `v<version>`.
   serves the pages from the working tree and plays the API and the live values of the core. A device adds
   its own part with a few functions. The tests in `tests/tools/api_contract.py` compare the firmware, the
   pages and the mock, for the core and for every device that takes them over.
+- The pages of the core are tested in the browser (`tests/e2e/`), in Chromium, WebKit and Firefox, and
+  the layout on a phone in every language. Until now only the doser did that. A device takes the set-up
+  over and writes tests only for its own pages (README, "Tests"). The action `e2e` uses the Playwright of
+  the core when a device has none of its own.
 
 ### Changed
 

@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Host tests, a short fuzz run, cppcheck, the checks of the web UI, the tests of the Python tools and
-# the build check of a minimal firmware with the core alone on each push to main and each pull
-# request. The steps are the building blocks the devices use as well (.github/actions). GitHub only
-# offers Ubuntu runners; every job runs in Debian, ESP-IDF too.
+# Host tests, a short fuzz run, cppcheck, the checks of the web UI, the tests of the Python tools, the
+# browser tests of the pages and the build check of a minimal firmware with the core alone on each push
+# to main and each pull request. The steps are the building blocks the devices use as well
+# (.github/actions). GitHub only offers Ubuntu runners; every job runs in Debian, ESP-IDF too.
 name: CI
 on:
   push:
@@ -36,6 +36,22 @@ jobs:
         with:
           python-tests: tests/tools
           web-ui: www/ui tests/firmware/www
+  e2e:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    env:
+      LGAL_BRAND_DIR: brand  # flags, style sheet and logo of the pages
+    steps:
+      - name: Install git
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates git
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: ssiergl/lgal-brand
+          path: brand
+      - uses: ./.github/actions/e2e
   firmware:
     runs-on: ubuntu-24.04
     container: debian:trixie

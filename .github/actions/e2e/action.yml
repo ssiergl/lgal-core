@@ -1,11 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# End-to-end tests of the web UI of a device (tests/e2e), in a Debian container, with Playwright in
-# Chromium, WebKit and Firefox against the mock of the device. When one fails, the report stays for two
-# weeks as artifact "playwright-report".
-name: End-to-end tests
-description: Runs the end-to-end tests of the web UI in Chromium, WebKit and Firefox
+# Browser tests of the web UI of a device or of the core (tests/e2e), in a Debian container, with
+# Playwright in Chromium, WebKit and Firefox against the mock of the device. Playwright is that of the
+# core, unless the repository has a package-lock.json with its tests. When one fails, the report stays
+# for two weeks as artifact "playwright-report".
+name: Browser tests
+description: Runs the browser tests of the web UI in Chromium, WebKit and Firefox
 runs:
   using: composite
   steps:
@@ -14,6 +15,8 @@ runs:
       run: |
         apt-get update -qq
         DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends nodejs npm python3
+        if [ -f tests/e2e/package-lock.json ]; then dir=tests/e2e; else dir=components/lgal_core/tests/e2e; fi
+        echo "PLAYWRIGHT=$dir" >> "$GITHUB_ENV"
     # Firefox does not start when $HOME belongs to another user (in the container it is /github/home):
     # install and run with the home of root, so that both find the same browsers
     - name: Install Playwright, Chromium, WebKit and Firefox
@@ -21,13 +24,13 @@ runs:
       env:
         HOME: /root
       run: |
-        npm ci --prefix tests/e2e --ignore-scripts --no-audit --no-fund
-        npx --prefix tests/e2e playwright install --with-deps chromium webkit firefox
-    - name: End-to-end tests (web UI)
+        npm ci --prefix "$PLAYWRIGHT" --ignore-scripts --no-audit --no-fund
+        npx --prefix "$PLAYWRIGHT" playwright install --with-deps chromium webkit firefox
+    - name: Browser tests (web UI)
       shell: sh
       env:
         HOME: /root
-      run: npx --prefix tests/e2e playwright test -c tests/e2e
+      run: npx --prefix "$PLAYWRIGHT" playwright test -c tests/e2e
     - name: Keep the report
       if: failure()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2

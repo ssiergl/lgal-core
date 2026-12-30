@@ -1,0 +1,16 @@
+{
+  "private": true,
+  "description": "Browser tests of the web pages against the mock of a device (Playwright), see config.js",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1"
+  },
+  "overrides": {
+    "axe-core": "4.14.1"
+  }
+}

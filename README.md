@@ -281,6 +281,7 @@ between devices they read from its files: `CMakeLists.txt`, `sdkconfig.defaults`
 | Fuzzer of the parsers that see input from outside the device | `tests/fuzz/run.sh [rounds] [seed]` |
 | Static analysis | `tests/lint/cppcheck.sh`, for the web UI ESLint (`tests/lint/eslint.config.js`) and `python3 tools/check_translations.py` |
 | The tools, against a made-up device repository; the mock and the pages against the firmware | `python3 -m pytest tests/tools` |
+| The pages in the browser, against the mock: Chromium, WebKit (Safari, iPhone) and Firefox | Playwright, see `tests/e2e/playwright.config.js` |
 | Build check of the minimal device (the folder of the core must be named `lgal_core`) | `idf.py -C tests/firmware -DLGAL_BRAND_DIR=<lgal-brand checkout> build` |
 
 The CI runs all of it on each push and pull request, every job in Debian
@@ -292,6 +293,21 @@ A device takes over what the core has, so that its own tests cover only what it 
 - **API:** `tests/tools/api_contract.py` compares firmware, pages and mock, for the core and for the API of
   the device. Every address the pages call exists in the firmware, and the mock answers each one with
   the names and the access the firmware has. The file says how a device takes these tests over.
+- **Browser:** the pages of the core are tested here, a device tests its own ones with the same set-up.
+  `tests/e2e/playwright.config.js` of the device names the script of its mock, the tests lie in
+  `tests/e2e/specs/`, and a `package.json` beside them says `"type": "module"`. `fixtures.js` of the core
+  gives every test a mock of its own, set up and signed in, and lets it fail when the page logs an error;
+  `checks.js` looks at accessibility and at the size of a phone. Playwright is installed once, in the
+  core; `config.js` says how to start it.
+
+```js
+import { expect, open, test } from '../../../components/lgal_core/tests/e2e/fixtures.js';
+
+test('the level is shown', async ({ page }) => {
+  await open(page);
+  await expect(page.getByText('12 cm')).toBeVisible();
+});
+```
 
 ## CI and releases
 
@@ -322,7 +338,7 @@ jobs:
 |---|---|
 | `host-tests` | runs `tests/host/run.sh` under both sanitizers and a short round of `tests/fuzz/run.sh` |
 | `checks` | runs `tests/lint/cppcheck.sh`; with `python-tests` the tests of the Python tools in that folder; with `web-ui` ESLint for these folders and the check of the translations |
-| `e2e` | runs the end-to-end tests of the web UI in `tests/e2e` (Playwright) in Chromium, WebKit and Firefox |
+| `e2e` | runs the browser tests of the web UI in `tests/e2e` (Playwright) in Chromium, WebKit and Firefox |
 | `firmware` | builds the firmware for one `board` and one `variant`, checks its size and writes its SBOM |
 | `release-build` | builds the files of a release for the pushed tag (`tools/release.sh`) |
 | `release-publish` | publishes them and updates the beta channel (`tools/publish_release.py`). The job needs `contents: write` and a checkout with `fetch-depth: 0` |
