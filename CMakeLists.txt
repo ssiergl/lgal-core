@@ -56,6 +56,7 @@ idf_component_register(
         "src/rtc_trim.cpp"
         "src/supply_core.cpp"
         "src/supply.cpp"
+        "src/emergency.cpp"
         "src/webfiles_core.cpp"
         "src/webfiles.cpp"
     INCLUDE_DIRS "include"

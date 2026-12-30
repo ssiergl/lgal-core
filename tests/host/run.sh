@@ -42,5 +42,6 @@ suite posix_tz posix_tz.cpp
 suite rtc rtc_core.cpp
 suite rtc_trim rtc_trim_core.cpp
 suite supply supply_core.cpp
+suite emergency emergency.cpp
 suite webfiles webfiles_core.cpp
 suite entropy
