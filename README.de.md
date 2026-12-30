@@ -29,6 +29,12 @@ ihre Historie von dort mit.
   Rückfall, wenn ein neues Image nicht erreichbar wird.
 - **MQTT** mit TLS, Einstellungen, RAM-Log, Ereignis-Hook, Status-LED, Taster,
   Versorgungsspannung.
+- **Start:** die Schritte, die jedes Gerät geht, in der Reihenfolge, in der das Gerät sie aufruft.
+  Nach drei Abstürzen hintereinander startet es ohne Netz und macht mit seiner Arbeit weiter
+  ([Start](#start)).
+- **Bau:** die ESP-IDF-Einstellungen aller Geräte und die Wahl von Platine und Modulvariante
+  ([Bauen](#bauen)). Auch die Schritte der CI und eines Releases liegen hier
+  ([CI und Releases](#ci-und-releases)).
 
 Alles, was ein Gerät für sich tut (seine Hardware, seine API, seine Seiten der Weboberfläche),
 bleibt im Geräte-Repository.
@@ -52,7 +58,7 @@ Das Gerät bringt mit:
 | `CONFIG_LGAL_PRODUCT_NAME`: Name des mDNS-Dienstes, solange das Gerät keinen Namen hat | `sdkconfig.defaults` |
 | `CONFIG_LGAL_LED_ACTIVE_NAME` (z. B. `dosing`): Name des LED-Zustands in der API, solange das Gerät arbeitet, standardmäßig `active` | `sdkconfig.defaults` |
 | `CONFIG_LGAL_OTA_SOURCE`, `CONFIG_LGAL_OTA_SOURCE_BETA`: Release-Manifeste | `sdkconfig.defaults` |
-| `LGAL_BOARD_ID`, `LGAL_BOARD_MODEL`: Compile-Definitionen der Platine | `CMakeLists.txt` des Projekts |
+| Die Platinen mit Modellname und Pins, die Modulvarianten, die Partitionstabelle ([Bauen](#bauen)) | `boards/`, `variants/`, `partitions.csv` |
 | `CONFIG_LGAL_WEB_UI_DIR` (z. B. `components/webui/www`): Ordner seiner [Weboberfläche](#weboberfläche); ohne eine ist die Wartungsseite die Startseite | `sdkconfig.defaults` |
 | Das [Brand-Repository](https://github.com/ssiergl/lgal-brand) als Submodul `brand/` (oder `LGAL_BRAND_DIR`) | Geräte-Repository |
 | Hooks: OTA-Wächter und -Sperre, Neustart und Werksreset, Links und Infos der Wartungsseite, eigene Texte (`sysapi::add_i18n`) | Anwendungscode |
@@ -60,8 +66,78 @@ Das Gerät bringt mit:
 Die Header in `include/lgal/` beschreiben die einzelnen Module. Die Pins, die auf allen Platinen
 der Reihe gleich sind, stehen in `lgal/base_pins.h`, das Gerät nennt nur die seiner eigenen Teile.
 ESP-IDF 6.1 oder neuer; die verwalteten Komponenten stehen in `idf_component.yml`. Ein minimales
-Gerät, das alles nutzt, liegt in `tests/firmware/`: Seine `sdkconfig.defaults` nennt die
-ESP-IDF-Optionen, die der Core braucht, seine `main.cpp` startet jedes Modul und setzt jeden Hook.
+Gerät, das alles nutzt, liegt in `tests/firmware/`: Seine `main.cpp` startet jedes Modul und setzt
+jeden Hook.
+
+## Bauen
+
+`cmake/device.cmake` richtet den Bau bei jedem Gerät gleich ein. Die `CMakeLists.txt` des Geräts
+bindet die Datei vor der von ESP-IDF ein, denn die liest die Einstellungen sofort:
+
+```cmake
+cmake_minimum_required(VERSION 3.22)
+set(BOARD "x1v1" CACHE STRING "Board the firmware is built for, see boards/")
+include(components/lgal_core/cmake/device.cmake)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(lgal_example)
+```
+
+- **Einstellungen:** Die `sdkconfig.defaults` des Core enthält, was alle Geräte gemeinsam haben: Flash
+  und PSRAM, den Rückfall nach einem Update, Absturzbericht, Watchdogs, Stack-Prüfung, Netz und
+  Webserver. Danach kommen die `sdkconfig.defaults` des Geräts und die Datei der Modulvariante; was
+  später kommt, gilt. Der Chip (`CONFIG_IDF_TARGET="esp32s3"`) steht in der Datei des Geräts, dort
+  sucht `idf.py` ihn.
+- **Modulvariante** (Flash-Größe): `idf.py -B build-N8R8 -DVARIANT=N8R8 build` nimmt
+  `variants/N8R8.defaults` dazu, die Flash-Größe und Partitionstabelle nennt. Ohne `VARIANT` wird für
+  16 MB Flash und `partitions.csv` gebaut.
+- **Platine:** `idf.py -DBOARD=x1v1 build` liest `boards/x1v1.cmake`. Sie setzt `LGAL_BOARD_MODEL`, den
+  Modellnamen, und `LGAL_BOARD_HEADER`, den Header mit den Pins des Geräts
+  (`#include LGAL_BOARD_HEADER`). Der Code bekommt beide und die Kennung der Platine als
+  `LGAL_BOARD_ID`.
+- **Partitionstabelle:** eine Datei jedes Geräts, denn ein Update über das Netz kann sie nicht ändern.
+  Der Core braucht die Partitionen aus `tests/firmware/partitions.csv`.
+
+## Start
+
+`lgal/start.h` enthält die Schritte, die jedes Gerät vom Einschalten bis zu seiner Schleife geht. Das
+Gerät ruft sie in seinem `app_main` auf und setzt seine eigenen dazwischen, so bleibt die Reihenfolge
+dort lesbar:
+
+```cpp
+#include "lgal/start.h"
+
+extern "C" void app_main(void) {
+    outputs_off();                         // das Gerät: sicher, bevor irgendetwas anderes läuft
+    lgal::start::basics();                 // Licht, Log, Einstellungen, Namen, Anmeldung
+    lgal::start::Supply supply;
+    supply.limits = {.missing_mv = 12000, .low_mv = 20000};
+    supply.lost = outputs_off;             // die Versorgung fiel im Betrieb aus
+    const bool powered = lgal::start::check_supply(supply);
+    lgal::start::clock_module();
+    if (powered) start_sensors();          // das Gerät
+    lgal::start::network();
+    lgal::start::time_sync();
+    if (httpd_handle_t server = lgal::start::web_server()) register_api(server);  // das Gerät
+    lgal::start::confirm_update(works);    // eine neue Firmware zählt erst, wenn works() wahr ist
+    lgal::start::watch_button();
+    lgal::start::ready();
+    for (;;) {
+        lgal::start::poll(busy());         // Versorgung und Notbetrieb
+        lgal::start::status_light(alarm(), warning());
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+}
+```
+
+Ein Teil, der nicht startet, fehlt nur, das Gerät macht ohne ihn weiter: LAN oder WLAN, das
+Uhrenmodul, der Webserver. **Notbetrieb:** Stürzt ein Gerät dreimal hintereinander ab, jeweils weniger
+als 10 Minuten nach dem Start, startet es ohne das Netz und alles, was dazugehört (LAN, WLAN,
+Webserver, MQTT, Updates), denn dort kann am meisten schiefgehen. Es macht mit seiner Arbeit weiter,
+das Licht blinkt rot. Nach einer Stunde, sobald das Gerät nichts zu tun hat, startet es mit dem Netz
+neu; ein weiterer Absturz führt sofort zurück. Drei Abstürze auch ohne Netz heißen, dass es nicht
+daran liegt, dann startet es wieder mit ihm. Stromlos machen oder den Taster 3 Sekunden halten beendet
+den Notbetrieb sofort. Ein Gerät, das noch nicht eingerichtet ist, geht nie hinein
+(`lgal/emergency.h`).
 
 ## Weboberfläche
 
@@ -127,7 +203,7 @@ sich von Gerät zu Gerät unterscheidet, lesen sie aus dessen Dateien: `CMakeLis
 | `ap_password.py` | berechnet die Werte für den Aufkleber noch einmal aus der MAC-Adresse |
 | `ota_upload.py` | installiert einen Build über das Netz |
 | `release.sh` | baut die Release-Dateien jeder Platine und Modulvariante nach `dist/`, mit dem Update-Manifest (`make_manifest.py`) und der SBOM jedes Builds (`sbom.py`) |
-| `release_notes.py`, `channel_manifest.py` | der Text eines GitHub-Releases aus `CHANGELOG.md` und den Commits, das Manifest des Beta-Kanals |
+| `publish_release.py` | veröffentlicht diese Dateien als GitHub-Release, mit einem Text aus `CHANGELOG.md` und den Commits (`release_notes.py`), und bringt den Beta-Kanal auf Stand (`channel_manifest.py`). Bleibt ein Lauf auf halbem Weg stehen, kann man ihn einfach noch einmal starten |
 | `check_image_size.py` | schlägt fehl, wenn ein Image seinen OTA-Bereich über eine Grenze hinaus füllt |
 | `pack_web.py` | packt Dateien der Webseiten für die Firmware, der Bau ruft es auf |
 | `csp.py` | schreibt die Content Security Policy der Seiten, der Bau ruft es auf |
@@ -138,16 +214,52 @@ sich von Gerät zu Gerät unterscheidet, lesen sie aus dessen Dateien: `CMakeLis
 
 | Was | Aufruf |
 |---|---|
-| Host-Tests der Teile ohne ESP-IDF-Aufrufe: JSON, Anmeldung, Query-Parameter, Netzwerk- und MQTT-Einstellungen, DNS-Antworten, Namen, WebSocket, OTA-Manifest, Zeitzonen, Uhrenmodul, Versorgungsspannung, Zufallsquelle | `tests/host/run.sh` (`SAN=1`: mit AddressSanitizer und UndefinedBehaviorSanitizer) |
+| Host-Tests der Teile ohne ESP-IDF-Aufrufe: JSON, Anmeldung, Query-Parameter, Netzwerk- und MQTT-Einstellungen, DNS-Antworten, Namen, WebSocket, OTA-Manifest, Zeitzonen, Uhrenmodul, Versorgungsspannung, Zufallsquelle, Notbetrieb; der gemeinsame Start mit Ersatz für die anderen Module | `tests/host/run.sh` (`SAN=1`: mit AddressSanitizer und UndefinedBehaviorSanitizer) |
 | Fuzzer der Parser, die Eingaben von außerhalb des Geräts sehen | `tests/fuzz/run.sh [Runden] [Seed]` |
 | Statische Analyse | `tests/lint/cppcheck.sh`, für die Weboberfläche ESLint (`tests/lint/eslint.config.js`) und `python3 tools/check_translations.py` |
 | Die Werkzeuge, an einem ausgedachten Geräte-Repository | `python3 -m pytest tests/tools` |
 | Build-Prüfung des minimalen Geräts (der Ordner des Core muss `lgal_core` heißen) | `idf.py -C tests/firmware -DLGAL_BRAND_DIR=<Checkout von lgal-brand> build` |
 
 Das CI führt alles bei jedem Push und Pull Request aus, jeden Job unter Debian
-(`.github/workflows/ci.yml`). Für die Geräte: Ihr Fuzzer baut auf der Engine in
-`tests/fuzz/fuzz.h` auf, ihr CI installiert ESP-IDF mit `.github/actions/esp-idf` und prüft ihre
-Weboberfläche mit den ESLint-Regeln des Core.
+(`.github/workflows/ci.yml`). Der Fuzzer eines Geräts baut auf der Engine in `tests/fuzz/fuzz.h` auf.
+
+## CI und Releases
+
+Die Schritte der CI und eines Releases sind bei jedem Gerät gleich und kommen aus dem Core, als Actions
+in `.github/actions/`. Die Workflows eines Geräts sagen, welche davon laufen und womit. Jeder Job läuft
+in einem Debian-Container; der braucht git, um die Submodule auszuchecken:
+
+```yaml
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install git
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates git
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: ./components/lgal_core/.github/actions/checks
+        with:
+          python-tests: tests/tools
+          web-ui: components/webui/www
+```
+
+| Action | Was sie macht |
+|---|---|
+| `host-tests` | führt `tests/host/run.sh` mit beiden Sanitizern aus und eine kurze Runde von `tests/fuzz/run.sh` |
+| `checks` | führt `tests/lint/cppcheck.sh` aus; mit `python-tests` die Tests der Python-Werkzeuge in diesem Ordner; mit `web-ui` ESLint für diese Ordner und die Prüfung der Übersetzungen |
+| `e2e` | führt die Ende-zu-Ende-Tests der Weboberfläche in `tests/e2e` (Playwright) in Chromium, WebKit und Firefox aus |
+| `firmware` | baut die Firmware für eine Platine (`board`) und eine Modulvariante (`variant`), prüft ihre Größe und schreibt ihre SBOM |
+| `release-build` | baut die Dateien eines Releases für den gepushten Tag (`tools/release.sh`) |
+| `release-publish` | veröffentlicht sie und bringt den Beta-Kanal auf Stand (`tools/publish_release.py`). Der Job braucht `contents: write` und einen Checkout mit `fetch-depth: 0` |
+| `esp-idf` | installiert ESP-IDF; die Actions, die bauen, nutzen sie |
+
+Die Workflows des [Doser](https://github.com/ssiergl/lgal-doser/tree/main/.github/workflows) nutzen
+alle.
 
 ## Lizenz
 
