@@ -24,6 +24,14 @@ every version has a tag `v<version>`.
   with a few functions. Their names are German when the device is set to German, otherwise English. All
   of this was only in the doser, the next device would have needed a copy.
 
+### Changed
+
+- The common start (`lgal/start.h`) also starts MQTT with Home Assistant (`start::mqtt()`) and the
+  WebSocket with the live values, which the web UI of the core needs on every device. A device leaves out
+  its own calls of `mqtt::init()` and of `register_handlers()` of `mqtt` and `ws`; what is registered
+  twice only writes an error into the log. `start::status_light()` takes the reasons for an alarm or a
+  warning as well and tells them to Home Assistant.
+
 ## 3.2.0 – 2026-12-30
 
 ### Added

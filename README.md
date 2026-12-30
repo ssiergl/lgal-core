@@ -114,6 +114,7 @@ extern "C" void app_main(void) {
     if (powered) start_sensors();          // the device
     lgal::start::network();
     lgal::start::time_sync();
+    lgal::start::mqtt({.product = "LGAL Example"});  // Home Assistant, with what the device adds to it
     if (httpd_handle_t server = lgal::start::web_server()) register_api(server);  // the device
     lgal::start::confirm_update(works);    // a new firmware only counts once works() is true
     lgal::start::watch_button();
@@ -166,9 +167,9 @@ bool run_command(std::string_view topic, std::string_view payload) {
 }
 ```
 
-It hands them over before MQTT starts: `ha::init({.product = "LGAL Example", .entities = add_entities,
-.topics = put_topics, .commands = {"tank/refill/set"}, .command = run_command})`. `ha::set_alarms()`
-says what the device has to report.
+It hands them over at the [start](#start): `start::mqtt({.product = "LGAL Example", .entities =
+add_entities, .topics = put_topics, .commands = {"tank/refill/set"}, .command = run_command})`. Alarm and
+warning come from `start::status_light()`, so Home Assistant says the same as the light.
 
 ## Web UI
 

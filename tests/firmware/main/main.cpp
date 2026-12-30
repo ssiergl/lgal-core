@@ -8,6 +8,7 @@
 #include <cstring>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -16,7 +17,6 @@
 #include "lgal/ha.h"
 #include "lgal/http.h"
 #include "lgal/json.h"
-#include "lgal/mqtt.h"
 #include "lgal/ota.h"
 #include "lgal/settings.h"
 #include "lgal/start.h"
@@ -95,7 +95,7 @@ extern "C" void app_main(void) {
     lgal::start::check_supply(supply);
     if (!lgal::start::clock_module()) ESP_LOGW(TAG, "No clock module");
 
-    const bool online = lgal::start::network();
+    lgal::start::network();
     lgal::start::time_sync();
     lgal::ota::set_guard([](std::string& reason) {
         if (!s_busy) return true;
@@ -104,17 +104,12 @@ extern "C" void app_main(void) {
     });
     lgal::ota::set_lock_hook([](bool locked) { ESP_LOGI(TAG, "OTA lock %d", locked); });
     lgal::ota::set_change_hook([] { lgal::ws::notify(); });
-    if (online) {
-        lgal::ha::init({.product = "LGAL Test", .entities = add_entities, .topics = put_topics,
-                        .commands = {"busy/set"}, .command = on_command});
-        if (lgal::mqtt::init() != ESP_OK) ESP_LOGE(TAG, "MQTT not available");
-    }
+    lgal::start::mqtt({.product = "LGAL Test", .entities = add_entities, .topics = put_topics,
+                       .commands = {"busy/set"}, .command = on_command});
     lgal::sysapi::set_home_page(home_page);  // without a web UI; www/ replaces it in web_server()
     if (httpd_handle_t server = lgal::start::web_server()) {
-        lgal::mqtt::register_handlers(server);
         lgal::ws::set_status_writer(write_status);
         lgal::ws::on_message("ping", on_ping);
-        lgal::ws::register_handlers(server);
         lgal::http::route(server, "/api/v1/sample", HTTP_GET, get_sample);
         lgal::sysapi::add_info([](lgal::Json& j) { j.kv("busy", s_busy.load()); });
         lgal::sysapi::add_i18n("i18n.add({en:{busy:'The device is busy'},de:{busy:'Das Gerät ist beschäftigt'}});");
@@ -124,8 +119,11 @@ extern "C" void app_main(void) {
     lgal::start::watch_button();
     lgal::start::ready();
     for (;;) {
-        lgal::start::poll(s_busy);
-        lgal::start::status_light(false, false);
+        const bool busy = s_busy;
+        std::vector<std::string> conditions;
+        if (busy) conditions.push_back("busy");
+        lgal::start::poll(busy);
+        lgal::start::status_light(false, busy, conditions);
         vTaskDelay(pdMS_TO_TICKS(500));
     }
 }

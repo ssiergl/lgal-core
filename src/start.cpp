@@ -23,10 +23,12 @@
 #include "lgal/device.h"
 #include "lgal/emergency.h"
 #include "lgal/entropy.h"
+#include "lgal/ha.h"
 #include "lgal/http.h"
 #include "lgal/i2c_bus.h"
 #include "lgal/led.h"
 #include "lgal/logbuf.h"
+#include "lgal/mqtt.h"
 #include "lgal/net.h"
 #include "lgal/netapi.h"
 #include "lgal/ota.h"
@@ -38,6 +40,7 @@
 #include "lgal/sysapi.h"
 #include "lgal/timesync.h"
 #include "lgal/webfiles.h"
+#include "lgal/ws.h"
 #include "sdkconfig.h"
 
 namespace lgal::start {
@@ -211,6 +214,13 @@ void time_sync() {
     timesync::init(rtc_trim::hooks(), CONFIG_LGAL_TIMEZONE, CONFIG_LGAL_NTP_SERVER);
 }
 
+void mqtt(const ha::Device& device) {
+    if (!s_online) return;
+    ha::init(device);
+    const esp_err_t err = mqtt::init();
+    if (err != ESP_OK) ESP_LOGE(TAG, "MQTT not available: %s", esp_err_to_name(err));
+}
+
 httpd_handle_t web_server() {
     if (!s_online) return nullptr;
     if (!settings::setup_completed())
@@ -231,6 +241,8 @@ httpd_handle_t web_server() {
     setup::register_handlers(server);
     webfiles::register_handlers(server);
     ota::register_handlers(server);
+    mqtt::register_handlers(server);
+    if (ws::register_handlers(server) != ESP_OK) ESP_LOGE(TAG, "Live values not available");
     if (CONFIG_LGAL_WEB_UI_DIR[0]) sysapi::add_link("app", "Web interface", "/");
     sysapi::add_link("setup", "Setup wizard", "/setup");
     sysapi::add_info(write_info);
@@ -270,8 +282,9 @@ void poll(bool busy) {
     watch_crashes(busy);
 }
 
-void status_light(bool critical, bool warning) {
+void status_light(bool critical, bool warning, const std::vector<std::string>& conditions) {
     using led::State;
+    ha::set_alarms(critical, warning, conditions);
     const net::Status st = net::status();
     led::set(State::Critical, critical || s_emergency);
     led::set(State::Warning, warning || !reachable(st));

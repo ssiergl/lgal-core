@@ -30,10 +30,12 @@
 #include "lgal/device.h"
 #include "lgal/emergency.h"
 #include "lgal/entropy.h"
+#include "lgal/ha.h"
 #include "lgal/http.h"
 #include "lgal/i2c_bus.h"
 #include "lgal/led.h"
 #include "lgal/logbuf.h"
+#include "lgal/mqtt.h"
 #include "lgal/net.h"
 #include "lgal/netapi.h"
 #include "lgal/ota.h"
@@ -46,6 +48,7 @@
 #include "lgal/sysapi.h"
 #include "lgal/timesync.h"
 #include "lgal/webfiles.h"
+#include "lgal/ws.h"
 
 namespace start = lgal::start;
 using lgal::led::State;
@@ -69,7 +72,7 @@ static struct Board {  // survives a restart
     bool setup_done = true;
     uint32_t mv = 24000;  // supply
     bool i2c_ok = true, rtc_there = true;
-    esp_err_t net = ESP_OK, http = ESP_OK, loop = ESP_OK, button = ESP_OK;
+    esp_err_t net = ESP_OK, mqtt = ESP_OK, http = ESP_OK, ws = ESP_OK, loop = ESP_OK, button = ESP_OK;
 } g_board;
 
 static struct Run {  // from one start to the next
@@ -78,6 +81,7 @@ static struct Run {  // from one start to the next
     std::string log;
     std::map<State, bool> light;
     int idle = -1;
+    std::string reported;  // to Home Assistant
     bool eth = false, server = false, updating = false, resetting = false, lost = false;
     lgal::net::Status net;
     lgal::supply::Tracker supply;
@@ -269,6 +273,20 @@ esp_err_t register_handlers(httpd_handle_t) { return call("api setup"), ESP_OK; 
 namespace webfiles {
 esp_err_t register_handlers(httpd_handle_t) { return call("web files"), ESP_OK; }
 }  // namespace webfiles
+namespace ha {
+void init(const Device& device) { call(std::string("home assistant ") + device.product); }
+void set_alarms(bool critical, bool warning, const std::vector<std::string>& conditions) {
+    g_run.reported = critical ? "critical" : warning ? "warning" : "";
+    for (const auto& c : conditions) g_run.reported += " " + c;
+}
+}  // namespace ha
+namespace mqtt {
+esp_err_t init() { return call("mqtt"), g_board.mqtt; }
+esp_err_t register_handlers(httpd_handle_t) { return call("api mqtt"), ESP_OK; }
+}  // namespace mqtt
+namespace ws {
+esp_err_t register_handlers(httpd_handle_t) { return call("live values"), g_board.ws; }
+}  // namespace ws
 namespace ota {
 esp_err_t register_handlers(httpd_handle_t) { return call("api update"), ESP_OK; }
 bool in_progress() { return g_run.updating; }
@@ -317,6 +335,7 @@ static void boot(esp_reset_reason_t why, bool sense = true) {
     g_clock = start::clock_module();
     g_online = start::network();
     start::time_sync();
+    start::mqtt({.product = "LGAL Test"});
     g_server = start::web_server();
     start::confirm_update([] { return g_works; });
     start::watch_button();
@@ -354,9 +373,10 @@ static std::string info() {
 static void test_normal() {
     boot(ESP_RST_POWERON);
     CHECK(in_order({"entropy", "led", "logbuf", "settings", "device", "auth", "supply 6", "i2c", "rtc", "net", "captive",
-                    "rtc_trim", "timesync UTC0 ntp.example", "http", "rollback guard", "button"}));
+                    "rtc_trim", "timesync UTC0 ntp.example", "home assistant LGAL Test", "mqtt", "http", "rollback guard",
+                    "button"}));
     for (const char* api : {"api auth", "api system", "api network", "api captive", "api setup", "web files", "api update",
-                            "link app /", "link setup /setup"})
+                            "api mqtt", "live values", "link app /", "link setup /setup"})
         CHECK(called(api));
     CHECK(g_powered && g_clock && g_online && g_server && !start::emergency());
     CHECK(g_run.eth && !g_run.net.ap_active);  // set up and with LAN: no setup Wi-Fi
@@ -437,6 +457,11 @@ static void test_missing_parts() {
     boot(ESP_RST_POWERON);
     CHECK(g_server && logged("Button not available"));
     g_board.button = ESP_OK;
+    // no MQTT, no live values: the web server is there
+    g_board.mqtt = g_board.ws = ESP_ERR_NO_MEM;
+    boot(ESP_RST_POWERON);
+    CHECK(g_server && called("button") && logged("MQTT not available") && logged("Live values not available"));
+    g_board.mqtt = g_board.ws = ESP_OK;
 }
 
 static void test_setup() {
@@ -465,6 +490,7 @@ static void test_emergency() {
     CHECK(!g_online && !g_server && start::emergency() && logged("3 crashes in a row"));
     CHECK(g_powered && g_clock);
     CHECK(count("net") == 0 && count("http") == 0 && count("captive") == 0 && !g_run.net.ap_active);
+    CHECK(count("mqtt") == 0 && count("home assistant LGAL Test") == 0 && count("live values") == 0);
     CHECK(in_order({"tcpip", "event_loop", "rtc_trim", "timesync UTC0 ntp.example"}));  // the time goes on
     start::status_light(false, false);
     CHECK(g_run.light[State::Critical] && g_run.light[State::Warning]);
@@ -540,6 +566,7 @@ static void test_no_network() {
     g_board.http = ESP_FAIL;
     boot(ESP_RST_SW);
     CHECK(g_online && !g_server && logged("Web server not available") && count("api auth") == 0);
+    CHECK(called("mqtt") && count("live values") == 0);  // Home Assistant does not need the web server
     CHECK(!start::reachable() && !g_run.check());
     CHECK(!run(3600));
     g_run.button.on_setup_ap();
@@ -586,9 +613,14 @@ static void test_light() {
     g_run.net.active = lgal::net::Iface::Wlan;
     CHECK(shown(false, false) == "wlan ");
     g_run.net.active = lgal::net::Iface::None;
-    CHECK(shown(false, false) == "warning ");  // not reachable
+    CHECK(shown(false, false) == "warning " && g_run.reported.empty());  // not reachable: only the light says so
     g_run.net.ap_active = true;
     CHECK(shown(false, false) == "ap ");
+    // Home Assistant gets what the device has to report
+    start::status_light(false, true, {"supply_low", "rtc_fault"});
+    CHECK(g_run.light[State::Warning] && g_run.reported == "warning supply_low rtc_fault");
+    start::status_light(true, true, {"probe_fault"});
+    CHECK(g_run.light[State::Critical] && g_run.reported == "critical probe_fault");
 
     // dimmed at night, once the time is known
     g_run.night = {true, 22 * 60, 7 * 60, 5};

@@ -13,8 +13,8 @@
 //   sensors, motors, what they need      (device)
 //   start::network()                     LAN and Wi-Fi
 //   start::time_sync()                   time from the clock module and the time server
-//   MQTT, if it has it                   (device)
-//   start::web_server()                  setup Wi-Fi, web server with the pages and API of the core
+//   start::mqtt(…)                       MQTT with Home Assistant
+//   start::web_server()                  setup Wi-Fi, web server with the pages, API and live values of the core
 //   its own pages and API                (device)
 //   start::confirm_update(…)             a new firmware only counts once the device works
 //   start::watch_button()                setup Wi-Fi and factory reset
@@ -30,11 +30,14 @@
 
 #include <cstdint>
 #include <functional>
+#include <string>
+#include <vector>
 
 #include "driver/gpio.h"
 #include "driver/spi_common.h"
 #include "esp_http_server.h"
 #include "lgal/base_pins.h"
+#include "lgal/ha.h"
 #include "lgal/supply_core.h"
 
 namespace lgal::start {
@@ -86,9 +89,14 @@ bool network();
 // Needs network(), also when that returned false; a device reads its schedules after this
 void time_sync();
 
-// Web server with the handlers, links and information every device has; the setup Wi-Fi opens as long
-// as the setup is not done, and for a while without the supply (no LAN then). The device registers its
-// own handlers next. nullptr = no web server, the reason is in the log
+// The device in Home Assistant and its MQTT topics, once the user has set a broker. device: what it adds
+// to those of every device (lgal/ha.h). Without the network nothing starts
+void mqtt(const ha::Device& device);
+
+// Web server with the handlers, links and information every device has, and the WebSocket for the live
+// values (lgal/ws.h); the setup Wi-Fi opens as long as the setup is not done, and for a while without the
+// supply (no LAN then). The device registers its own handlers next, and what it adds to the live values.
+// nullptr = no web server, the reason is in the log
 httpd_handle_t web_server();
 
 // With an address in the network or with the setup Wi-Fi open, and with a web server
@@ -111,7 +119,8 @@ void ready();
 void poll(bool busy = false);
 
 // The states of the light that every device has: network, setup Wi-Fi, emergency mode, not reachable, and
-// the brightness at night. critical, warning: what the device has to report
-void status_light(bool critical, bool warning);
+// the brightness at night. critical, warning: what the device has to report. Home Assistant gets both as
+// well, conditions tells it why: the codes of the device, e.g. {"supply_low"}
+void status_light(bool critical, bool warning, const std::vector<std::string>& conditions = {});
 
 }  // namespace lgal::start
