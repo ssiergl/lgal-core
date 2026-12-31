@@ -1,0 +1,21 @@
+{
+  "menu": "Menü",
+  "next": "İleri",
+  "ok": "OK",
+  "hold": "OK basılı tut",
+  "back": "Geri",
+  "info": "Bilgi",
+  "setup": "Kurulum Wi-Fi'ı",
+  "setup_on": "Kurulum Wi-Fi'ı açık",
+  "setup_password": "Parola cihazın etiketinde yazılıdır.",
+  "device": "Cihaz",
+  "name": "Ad",
+  "address": "Adres",
+  "network": "Ağ",
+  "wifi": "Wi-Fi",
+  "firmware": "Firmware",
+  "no_network": "Ağ yok",
+  "updating": "Yeni firmware",
+  "updating_hint": "Cihazı kapatmayın.",
+  "starting": "Başlatılıyor …"
+}

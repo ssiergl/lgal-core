@@ -1,0 +1,21 @@
+{
+  "menu": "Menu",
+  "next": "Volgende",
+  "ok": "OK",
+  "hold": "Houd OK vast",
+  "back": "Terug",
+  "info": "Informatie",
+  "setup": "Installatie-wifi",
+  "setup_on": "Installatie-wifi is aan",
+  "setup_password": "Het wachtwoord staat op het etiket van het apparaat.",
+  "device": "Apparaat",
+  "name": "Naam",
+  "address": "Adres",
+  "network": "Netwerk",
+  "wifi": "Wifi",
+  "firmware": "Firmware",
+  "no_network": "Geen netwerk",
+  "updating": "Nieuwe firmware",
+  "updating_hint": "Schakel het apparaat niet uit.",
+  "starting": "Start …"
+}

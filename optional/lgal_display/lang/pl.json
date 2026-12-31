@@ -1,0 +1,21 @@
+{
+  "menu": "Menu",
+  "next": "Dalej",
+  "ok": "OK",
+  "hold": "Przytrzymaj OK",
+  "back": "Wstecz",
+  "info": "Informacje",
+  "setup": "Wi-Fi konfiguracyjne",
+  "setup_on": "Wi-Fi konfiguracyjne działa",
+  "setup_password": "Hasło jest na etykiecie urządzenia.",
+  "device": "Urządzenie",
+  "name": "Nazwa",
+  "address": "Adres",
+  "network": "Sieć",
+  "wifi": "Wi-Fi",
+  "firmware": "Firmware",
+  "no_network": "Brak sieci",
+  "updating": "Nowy firmware",
+  "updating_hint": "Nie wyłączaj urządzenia.",
+  "starting": "Uruchamianie …"
+}

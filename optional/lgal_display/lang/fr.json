@@ -1,0 +1,21 @@
+{
+  "menu": "Menu",
+  "next": "Suivant",
+  "ok": "OK",
+  "hold": "Maintenir OK",
+  "back": "Retour",
+  "info": "Informations",
+  "setup": "Wi-Fi de configuration",
+  "setup_on": "Wi-Fi de configuration actif",
+  "setup_password": "Le mot de passe se trouve sur l’étiquette de l’appareil.",
+  "device": "Appareil",
+  "name": "Nom",
+  "address": "Adresse",
+  "network": "Réseau",
+  "wifi": "Wi-Fi",
+  "firmware": "Firmware",
+  "no_network": "Pas de réseau",
+  "updating": "Nouveau firmware",
+  "updating_hint": "N’éteignez pas l’appareil.",
+  "starting": "Démarrage …"
+}

@@ -1,0 +1,21 @@
+{
+  "menu": "Menü",
+  "next": "Weiter",
+  "ok": "OK",
+  "hold": "OK halten",
+  "back": "Zurück",
+  "info": "Information",
+  "setup": "Setup-WLAN",
+  "setup_on": "Setup-WLAN ist an",
+  "setup_password": "Das Passwort steht auf dem Etikett des Geräts.",
+  "device": "Gerät",
+  "name": "Name",
+  "address": "Adresse",
+  "network": "Netzwerk",
+  "wifi": "WLAN",
+  "firmware": "Firmware",
+  "no_network": "Kein Netzwerk",
+  "updating": "Neue Firmware",
+  "updating_hint": "Gerät nicht ausschalten.",
+  "starting": "Startet …"
+}

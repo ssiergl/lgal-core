@@ -1,0 +1,21 @@
+{
+  "menu": "Menú",
+  "next": "Siguiente",
+  "ok": "OK",
+  "hold": "Mantener OK",
+  "back": "Atrás",
+  "info": "Información",
+  "setup": "Wi-Fi de configuración",
+  "setup_on": "Wi-Fi de configuración activa",
+  "setup_password": "La contraseña está en la etiqueta del dispositivo.",
+  "device": "Dispositivo",
+  "name": "Nombre",
+  "address": "Dirección",
+  "network": "Red",
+  "wifi": "Wi-Fi",
+  "firmware": "Firmware",
+  "no_network": "Sin red",
+  "updating": "Nuevo firmware",
+  "updating_hint": "No apague el dispositivo.",
+  "starting": "Iniciando …"
+}

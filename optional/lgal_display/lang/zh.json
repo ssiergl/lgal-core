@@ -1,0 +1,21 @@
+{
+  "menu": "菜单",
+  "next": "下一项",
+  "ok": "确定",
+  "hold": "长按确定",
+  "back": "返回",
+  "info": "信息",
+  "setup": "设置 Wi-Fi",
+  "setup_on": "设置 Wi-Fi 已开启",
+  "setup_password": "密码见设备标签。",
+  "device": "设备",
+  "name": "名称",
+  "address": "地址",
+  "network": "网络",
+  "wifi": "Wi-Fi",
+  "firmware": "固件",
+  "no_network": "无网络",
+  "updating": "新固件",
+  "updating_hint": "请勿关闭设备。",
+  "starting": "正在启动 …"
+}
