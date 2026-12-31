@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # The same version as the core
-version: "3.3.0"
+version: "3.4.0"
 dependencies:
   idf: ">=6.1"
   lvgl/lvgl: "^9.6"
