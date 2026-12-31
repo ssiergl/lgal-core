@@ -4,6 +4,7 @@
 // Settings: appearance, time, status LED, display (of the devices that have one), login, the cards of the
 // device, network, MQTT, API keys (pro) and the device (name, pages).
 import { useEffect, useState } from 'preact/hooks';
+import { every } from '../lib/api.js';
 import { device } from '../lib/device.js';
 import { html } from '../lib/html.js';
 import { addCore, languages, setLang, t, useLang } from '../lib/i18n.js';
@@ -26,10 +27,17 @@ addCore({
   },
 });
 
-// Only a device with a display has the file with this card (optional/lgal_display/www)
+// Only a device with a display has the file with this card (optional/lgal_display/www). It asks for it
+// until the device answers, as the other cards do for their data; a browser may keep a failed import, so
+// the next try needs another address.
+let failed = 0;
 function Display() {
   const [Card, setCard] = useState(null);
-  useEffect(() => { import('./display.js').then(m => setCard(() => m.DisplayCard)); }, []);
+  useEffect(() => {
+    const stop = every(3000, () => import('./display.js' + (failed ? '?' + failed : ''))
+      .then(m => { stop(); setCard(() => m.DisplayCard); }, () => { failed++; }));
+    return stop;
+  }, []);
   return Card && html`<${Card}/>`;
 }
 

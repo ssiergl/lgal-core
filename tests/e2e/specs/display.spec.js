@@ -50,3 +50,20 @@ test('only with a display', async ({ page }) => {
   await expect(card(page, 'Display')).toHaveCount(0);
   expect(asked.filter(url => /display/.test(url))).toEqual([]);  // a device without one does not have the file
 });
+
+// The file with the card comes after the page, and the connection can drop just then
+test.describe('the device does not answer', () => {
+  test.use({ allowErrors: /display\.js|ERR_FAILED/ });
+
+  test('the card comes with the next try', async ({ page }) => {
+    const asked = [];
+    await page.route('**/views/display.js*', route => {
+      asked.push(route.request().url().split('/').pop());
+      return asked.length < 3 ? route.abort() : route.continue();
+    });
+    await open(page, '#/settings');
+    await expect(card(page, 'Status LED')).toBeVisible();
+    await expect(card(page, 'Display').getByRole('radio', { name: '75 %' })).toBeVisible({ timeout: 10000 });
+    expect(asked).toEqual(['display.js', 'display.js?1', 'display.js?2']);
+  });
+});
