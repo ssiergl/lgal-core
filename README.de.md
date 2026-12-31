@@ -102,8 +102,9 @@ project(lgal_example)
 - **Partitionstabelle:** eine Datei jedes Geräts, denn ein Update über das Netz kann sie nicht ändern.
   Der Core braucht die Partitionen aus `tests/firmware/partitions.csv`.
 - **Optionale Teile:** Jedes Gerät nutzt den ganzen Core, bis auf die Ordner in `optional/`. Ein Gerät, das
-  einen davon braucht, nennt ihn vor dem `include()` in `LGAL_OPTIONAL`; die anderen bauen ihn nicht und
-  laden auch die Komponenten nicht, die er braucht. Seine Einstellungen kommen nach denen des Core.
+  einen davon braucht, nennt ihn vor dem `include()` in `LGAL_OPTIONAL`; die anderen bauen ihn nicht, laden
+  die Komponenten nicht, die er braucht, und haben auch in ihrer Weboberfläche nichts davon. Seine
+  Einstellungen kommen nach denen des Core.
 
 ## Start
 
@@ -232,7 +233,7 @@ ui::register_handlers(server);  // nach start::web_server()
   einmal am Tag von selbst.
 - **Helligkeit:** anfangs 25 %, weil sein Licht altert, und voll für eine Minute nach einem Tastendruck, bei
   einem Alarm und solange jemand damit arbeitet. Nachts kann es dunkler sein oder aus, dann schaltet der erste
-  Tastendruck es nur ein. Die Weboberfläche hat eine Karte dafür (`GET/PUT /api/v1/system/display`).
+  Tastendruck es nur ein. Die Weboberfläche hat eine Karte dafür (`www/`, `GET/PUT /api/v1/system/display`).
 - **Texte** haben die Sprache der Weboberfläche. Die des Geräts stehen in `lang/<code>.json` einer Komponente,
   Englisch in `en.json`. `lgal_display_texts("${COMPONENT_DIR}/lang" "tank" "tank_texts")` in ihrer
   `CMakeLists.txt` macht daraus `tank_texts.h` mit `text(Text::name)`. Bei einem Zeichen, das in keiner Schrift
@@ -248,7 +249,8 @@ ui::register_handlers(server);  // nach start::web_server()
 
 Die Weboberfläche läuft im Browser ohne Bauschritt: JavaScript-Module mit
 [Preact](https://preactjs.com) und [htm](https://github.com/developit/htm). `www/index.html` und
-`www/ui/` sind für jedes Gerät gleich, der Ordner in `CONFIG_LGAL_WEB_UI_DIR` enthält, was das Gerät
+`www/ui/` sind für jedes Gerät gleich; ein optionaler Teil, den das Gerät nutzt, ergänzt sie um seine
+Dateien und Texte (`optional/<Teil>/www/`). Der Ordner in `CONFIG_LGAL_WEB_UI_DIR` enthält, was das Gerät
 ergänzt:
 
 | Datei des Geräts | Was |
