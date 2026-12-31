@@ -66,9 +66,22 @@ test('a device that does not answer', async ({ page }) => {
 test.describe('expired session', () => {
   test.use({ allowErrors: /status of 401|WebSocket connection to .* failed/ });
 
+  // Ends it while the request of the next click is on its way. Before the click, a question of the page
+  // itself could be the first without a session and lead to the sign-in, and the button would be gone.
+  const endWith = (page, method, path) => {
+    let over = false;
+    return page.route('**/api/v1/' + path, async route => {
+      if (!over && route.request().method() === method) {
+        over = true;
+        await page.request.post('api/v1/auth/logout');
+      }
+      await route.continue();
+    });
+  };
+
   test('leads to the sign-in and back to the same page', async ({ page }) => {
     await open(page, '#/settings');
-    await page.request.post('api/v1/auth/logout');
+    await endWith(page, 'PUT', 'system/time');
     await card(page, 'Time').getByRole('button', { name: 'Take the time from this browser' }).click();
     await expect(page).toHaveURL(/\/login\?next=/);
     await expect(page.locator('#l_hint')).toBeVisible();
@@ -81,7 +94,7 @@ test.describe('expired session', () => {
   test('the device log leads there as well', async ({ page }) => {
     await open(page, '#/maintenance');
     await proMode(page);
-    await page.request.post('api/v1/auth/logout');
+    await endWith(page, 'GET', 'system/log');
     await page.getByRole('button', { name: 'Show log' }).click();
     await expect(page).toHaveURL(/\/login\?next=/);
     await fillLogin(page);

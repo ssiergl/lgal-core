@@ -62,7 +62,7 @@ test('own host name (pro view): checked, then used', async ({ page }) => {
   await own.fill('');
   await c.getByRole('button', { name: 'Save' }).click();
   await expect(reach).toHaveText('reef.local');
-  expect((await get(page, 'system/device')).hostname).toBe('reef');
+  await expect.poll(async () => (await get(page, 'system/device')).hostname).toBe('reef');
 });
 
 test.describe('a device in several kinds', () => {

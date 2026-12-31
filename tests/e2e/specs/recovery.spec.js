@@ -35,7 +35,7 @@ test.describe('after an update that did not start', () => {
     await page.locator('#lang').getByText('Deutsch').click();
     await expect(page.getByRole('heading', { name: 'Wartung', level: 1 })).toBeVisible();
     await expect(info(page, 'Zurückgerollt')).toHaveText('ota_1 ist ungültig');
-    expect((await get(page, 'system/language')).language).toBe('de');
+    await expect.poll(async () => (await get(page, 'system/language')).language).toBe('de');
   });
 });
 
