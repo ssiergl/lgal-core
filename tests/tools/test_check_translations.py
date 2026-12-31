@@ -111,6 +111,24 @@ def test_display(ui, repo, tmp_path, capsys, german, problems):
             [line for line in out.splitlines() if line.startswith(name)]
 
 
+@pytest.mark.parametrize("more,german,problems", [
+    ("", {}, []),
+    ("", {"dp.title": None}, ["de: missing dp.title"]),
+    ("addCore({ en: { 'busy': 'Busy' } });", {"busy": "Beschäftigt"}, ["key busy defined twice, also in the core"]),
+])
+def test_web_ui_of_an_optional_part(ui, tmp_path, capsys, more, german, problems):
+    """Its texts join those of the core, which it uses as well; a device may replace them"""
+    source = "addCore({ en: { 'dp.title': 'Display' } }); t('dp.title'); t('nav.home');" + more
+    texts = {k: v for k, v in {"dp.title": "Anzeige", **german}.items() if v is not None}
+    web_ui(tmp_path / "optional" / "lgal_display" / "www", source, de=texts)
+    web_ui(ui[1], OWN + "add({ en: { 'dp.title': 'Screen' } }); t('dp.title');", de={**OWN_DE, "dp.title": "Schirm"})
+    code, out = run(capsys)
+    name = "lgal_display (web UI)"
+    assert code == bool(problems) and "LGAL Test: 4 strings, 1 languages, 0 problems" in out.splitlines()
+    assert [f"{name}: {p}" for p in problems] + [f"{name}: {1 + bool(more)} strings, 1 languages, {len(problems)} problems"] == \
+        [line for line in out.splitlines() if line.startswith(name)]
+
+
 def test_no_texts_found(ui, capsys):
     web_ui(ui[0], "")
     code, out = run(capsys)

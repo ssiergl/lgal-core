@@ -1,0 +1,8 @@
+{
+  "dp.title": "Display",
+  "dp.day": "Helligkeit",
+  "dp.day.hint": "Solange es niemand benutzt. Ein Druck auf einen Taster oder ein Alarm macht es ganz hell. Je dunkler es ist, desto länger hält es.",
+  "dp.night.hint": "Dimmt das Display nachts weiter oder schaltet es aus. Ein Druck auf einen Taster oder ein Alarm macht es hell.",
+  "dp.bright": "Display nachts",
+  "dp.saved": "Display gespeichert."
+}

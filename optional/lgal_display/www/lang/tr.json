@@ -1,0 +1,8 @@
+{
+  "dp.title": "Ekran",
+  "dp.day": "Parlaklık",
+  "dp.day.hint": "Kimse kullanmadığı sürece. Bir düğmeye basılması veya bir alarm ekranı tam parlaklığa getirir. Ne kadar karanlık olursa ömrü o kadar uzun olur.",
+  "dp.night.hint": "Gece ekranı daha da kısar veya kapatır. Bir düğmeye basılması veya bir alarm ekranı aydınlatır.",
+  "dp.bright": "Gece ekran",
+  "dp.saved": "Ekran kaydedildi."
+}

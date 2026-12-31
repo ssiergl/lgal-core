@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Display (settings page), only on devices that have one: how bright it is while nobody uses it, by day and
-// in the night mode.
+// Display (settings page): how bright it is while nobody uses it, by day and in the night mode. Only the
+// firmware of a device with a display has this file, the core loads it there (www/ui/views/settings.js).
 import { useEffect, useState } from 'preact/hooks';
-import { api } from '../lib/api.js';
-import { html } from '../lib/html.js';
-import { addCore, errText, t } from '../lib/i18n.js';
-import { SaveBar, Seg, useMsg } from '../lib/ui.js';
-import { NightFields, nightError, nightOf } from './led.js';
+import { api } from 'lgal/lib/api.js';
+import { html } from 'lgal/lib/html.js';
+import { addCore, errText, t } from 'lgal/lib/i18n.js';
+import { SaveBar, Seg, useMsg } from 'lgal/lib/ui.js';
+import { NightFields, nightError, nightOf } from 'lgal/views/led.js';
 
 addCore({
   en: {

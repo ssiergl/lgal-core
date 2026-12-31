@@ -35,7 +35,7 @@ jobs:
       - uses: ./.github/actions/checks
         with:
           python-tests: tests/tools
-          web-ui: www/ui tests/firmware/www
+          web-ui: www/ui optional/lgal_display/www tests/firmware/www
   e2e:
     runs-on: ubuntu-24.04
     container: debian:trixie

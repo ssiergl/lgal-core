@@ -1,0 +1,8 @@
+{
+  "dp.title": "Display",
+  "dp.day": "Luminosità",
+  "dp.day.hint": "Finché nessuno lo usa. Premendo un pulsante o con un allarme si illumina al massimo. Più è scuro, più a lungo dura.",
+  "dp.night.hint": "Di notte attenua ancora di più il display o lo spegne. Premendo un pulsante o con un allarme si illumina.",
+  "dp.bright": "Display di notte",
+  "dp.saved": "Display salvato."
+}

@@ -1,0 +1,8 @@
+{
+  "dp.title": "Pantalla",
+  "dp.day": "Brillo",
+  "dp.day.hint": "Mientras nadie la usa. Al pulsar un botón o con una alarma se ilumina al máximo. Cuanto más oscura esté, más tiempo dura.",
+  "dp.night.hint": "Atenúa aún más la pantalla por la noche o la apaga. Al pulsar un botón o con una alarma se ilumina.",
+  "dp.bright": "Pantalla por la noche",
+  "dp.saved": "Pantalla guardada."
+}

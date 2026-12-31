@@ -8,6 +8,14 @@ All notable changes to LGAL Core. The format follows
 [Semantic Versioning](https://semver.org/). The current version is in `idf_component.yml`, and
 every version has a tag `v<version>`.
 
+## Unreleased
+
+### Changed
+
+- The card of the display and its texts are only in the web UI of a device with a display. Before, every device had
+  them in its firmware (about 3 KB), although it never showed them. The folder `www/` of an optional part holds what
+  it adds to the web UI; a device has nothing to change.
+
 ## 3.4.0 – 2026-12-31
 
 ### Added

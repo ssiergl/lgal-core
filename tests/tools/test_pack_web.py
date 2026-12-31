@@ -5,6 +5,7 @@
 # (tests/host/test_webfiles.cpp), and the same files always give the same block.
 import gzip
 import hashlib
+import json
 import struct
 import subprocess
 import sys
@@ -82,6 +83,20 @@ def test_later_file_replaces_an_earlier_one(tmp_path):
     (tmp_path / "logo.svg").write_bytes(LOGO)
     files = pack_web.collect([f"logo.svg={tmp_path / 'logo.svg'}", f"./={tmp_path / 'www'}"])
     assert files == [("logo.svg", b"<svg id='own'/>")]
+
+
+def test_texts_come_together(tmp_path):
+    """An optional part of the core adds its texts and its pages to those of the core"""
+    for name, text in {"ui/lang/de.json": '{"a": "Ä", "b": "B"}', "ui/lang/fr.json": '{"a": "É"}', "ui/app.js": "app",
+                       "part/lang/de.json": '{"c": "C"}', "part/views/card.js": "card"}.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    core, part = f"core/={tmp_path / 'ui'}", f"core/={tmp_path / 'part'}"
+    files = dict(pack_web.collect([core, part]))
+    assert json.loads(files.pop("core/lang/de.json")) == {"a": "Ä", "b": "B", "c": "C"}
+    assert files == {"core/app.js": b"app", "core/lang/fr.json": '{"a": "É"}'.encode(), "core/views/card.js": b"card"}
+    # without the part the file stays as it is
+    assert dict(pack_web.collect([core]))["core/lang/de.json"] == '{"a": "Ä", "b": "B"}'.encode()
 
 
 def test_missing_folder(tmp_path):

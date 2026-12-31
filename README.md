@@ -98,8 +98,8 @@ project(lgal_example)
 - **Partition table:** a file of each device, since an update over the network cannot change it. The
   core needs the partitions of `tests/firmware/partitions.csv`.
 - **Optional parts:** every device uses all of the core, except for the folders in `optional/`. A device that
-  needs one names it in `LGAL_OPTIONAL` before the `include()`; the others do not build it and do not load the
-  components it needs. Its settings come after those of the core.
+  needs one names it in `LGAL_OPTIONAL` before the `include()`; the others do not build it, do not load the
+  components it needs and have nothing of it in their web UI. Its settings come after those of the core.
 
 ## Start
 
@@ -225,7 +225,7 @@ ui::register_handlers(server);  // after start::web_server()
   still takes. Both together for 5 seconds start the display again, which it also does once a day by itself.
 - **Brightness:** 25 % at first, because its light ages, and full for a minute after a press, during an alarm and
   as long as somebody works with it. At night it can be darker or off, then the first press only switches it on. The
-  web UI has a card for it (`GET/PUT /api/v1/system/display`).
+  web UI has a card for it (`www/`, `GET/PUT /api/v1/system/display`).
 - **Texts** are in the language of the web UI. Those of the device are in `lang/<code>.json` of a component,
   English in `en.json`. `lgal_display_texts("${COMPONENT_DIR}/lang" "tank" "tank_texts")` in its `CMakeLists.txt`
   makes `tank_texts.h` out of them, with `text(Text::name)`. The build stops at a character that is in no font.
@@ -239,7 +239,8 @@ ui::register_handlers(server);  // after start::web_server()
 
 The web UI runs in the browser without a build step: JavaScript modules with
 [Preact](https://preactjs.com) and [htm](https://github.com/developit/htm). `www/index.html` and
-`www/ui/` are the same for every device, the folder named in `CONFIG_LGAL_WEB_UI_DIR` holds what the
+`www/ui/` are the same for every device; an optional part that the device uses adds its own files and
+texts to them (`optional/<part>/www/`). The folder named in `CONFIG_LGAL_WEB_UI_DIR` holds what the
 device adds:
 
 | File of the device | What |

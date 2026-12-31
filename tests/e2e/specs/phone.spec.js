@@ -23,6 +23,8 @@ for (const lang of ['en', 'de', 'fr', 'es', 'it', 'nl', 'pl', 'tr', 'zh']) {
       for (const hash of ['#/', '#/settings', '#/maintenance', '#/engineering']) {
         await open(page, hash);
         await expect(page.locator('main .card').first()).toBeVisible();
+        // the card of the display is loaded after the others
+        if (hash === '#/settings') await expect(page.getByRole('radio', { name: '75 %' })).toBeVisible();
         await check(hash);
       }
       await unlockForTab(page);

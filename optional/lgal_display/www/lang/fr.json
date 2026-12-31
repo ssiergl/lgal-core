@@ -1,0 +1,8 @@
+{
+  "dp.title": "Écran",
+  "dp.day": "Luminosité",
+  "dp.day.hint": "Tant que personne ne l’utilise. Une pression sur un bouton ou une alarme lui donne sa pleine luminosité. Plus il est sombre, plus il dure longtemps.",
+  "dp.night.hint": "Atténue encore l’écran la nuit ou l’éteint. Une pression sur un bouton ou une alarme le rallume.",
+  "dp.bright": "Écran la nuit",
+  "dp.saved": "Écran enregistré."
+}

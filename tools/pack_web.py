@@ -18,11 +18,13 @@ Usage: pack_web.py <output file> <path>=<file> ... <path>/=<folder> ...
 
 <path>/=<folder> takes all files of the folder below that path, ./=<folder> at the top. Files of
 other types than those of the pages (a README, a license) stay out of it. A file named later
-replaces one with the same path.
+replaces one with the same path. Only texts (lang/<code>.json) come together in one file: an
+optional part of the core adds its own to those of the core.
 """
 import gzip
 import hashlib
 import io
+import json
 import os
 import pathlib
 import struct
@@ -65,21 +67,37 @@ def pack(files):
     return b"LGWF" + struct.pack("<HH", 1, len(files)) + table + b"".join(blobs)
 
 
-def collect(args):
-    """[(path, content)] of the arguments <path>=<file> and <path>/=<folder>"""
+def find(args):
+    """{path: its files} of the arguments <path>=<file> and <path>/=<folder>; only texts have several"""
     files = {}
     for arg in args:
         path, name = arg.split("=", 1)
         source = pathlib.Path(name)
         if not path.endswith("/"):
-            files[path] = source
+            files[path] = [source]
             continue
         if not source.is_dir():
             raise SystemExit(f"{name}: no such folder")
         for f in sorted(source.rglob("*")):
             if f.is_file() and f.suffix in MIME:
-                files[str(pathlib.PurePosixPath(path) / f.relative_to(source).as_posix())] = f
-    return [(path, source.read_bytes()) for path, source in files.items()]
+                p = str(pathlib.PurePosixPath(path) / f.relative_to(source).as_posix())
+                files[p] = [*files.get(p, []), f] if f.suffix == ".json" else [f]
+    return files
+
+
+def read(sources):
+    """Content of the files of one path"""
+    if len(sources) == 1:
+        return sources[0].read_bytes()
+    texts = {}
+    for f in sources:
+        texts.update(json.loads(f.read_text(encoding="utf-8")))
+    return json.dumps(texts, ensure_ascii=False, indent=2).encode()
+
+
+def collect(args):
+    """[(path, content)] of the arguments"""
+    return [(path, read(sources)) for path, sources in find(args).items()]
 
 
 def main():

@@ -5,7 +5,7 @@
 // name or a missing import only shows in the browser; this finds it before. From the root of the
 // core, in a device with components/lgal_core/ before tests/lint and with the folder of its web UI:
 //   npm ci --prefix tests/lint
-//   tests/lint/node_modules/.bin/eslint -c tests/lint/eslint.config.js www/ui
+//   tests/lint/node_modules/.bin/eslint -c tests/lint/eslint.config.js www/ui optional/*/www
 import js from '@eslint/js';
 import globals from 'globals';
 

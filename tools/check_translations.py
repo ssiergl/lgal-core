@@ -2,12 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Checks the translations of the web UI against the English texts: those of the core (www/ui) and,
-in a device with a web UI (CONFIG_LGAL_WEB_UI_DIR), those of the device.
+"""Checks the translations of the web UI against the English texts: those of the core (www/ui), of its
+optional parts (optional/<part>/www) and, in a device with a web UI (CONFIG_LGAL_WEB_UI_DIR), those of
+the device.
 
 English is defined in the JavaScript sources, in the core with addCore({ en: { 'key': 'text', … } }),
 in the device with add({ en: { … } }), every other language in lang/<code>.json beside them. Fails when
-  - a key is defined twice in one of them,
+  - a key is defined twice in one of them, or in the core and in one of its parts,
   - a language file misses a key or has a key its English texts do not know,
   - a translation uses other placeholders ({n}, {v} …) than the English text,
   - the device replaces a text of the core by one with a placeholder that text does not have,
@@ -129,8 +130,14 @@ def check(ui, call, core=None):
 
 def main():
     parts = [("core", *check(CORE_UI, "addCore"))]
+    core = dict(parts[0][1])
+    for folder in sorted(OPTIONAL.glob("*/www")):
+        en, languages, errors = check(folder, "addCore", core)
+        errors += [f"key {k} defined twice, also in the core" for k in sorted(set(en) & set(core))]
+        parts.append((f"{folder.parent.name} (web UI)", en, languages, errors))
+        core.update(en)
     if own := device.web_ui():
-        parts.append((device.name(), *check(own, "add", parts[0][1])))
+        parts.append((device.name(), *check(own, "add", core)))
     for english in sorted([*OPTIONAL.glob("*/lang/en.json"), *device.ROOT.glob("components/*/lang/en.json")]):
         parts.append((english.parts[-3], *check_display(english.parent)))
     failed = False

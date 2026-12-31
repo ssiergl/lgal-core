@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# The web pages of the core (www/) as they are in the repository. They have no build step that would
-# find these mistakes.
+# The web pages of the core (www/, with those of its optional parts) as they are in the repository. They
+# have no build step that would find these mistakes.
 import json
 import posixpath
 import re
@@ -11,8 +11,9 @@ from conftest import TOOLS
 
 WWW = TOOLS.parent / "www"
 UI = WWW / "ui"
+PARTS = sorted(TOOLS.parent.glob("optional/*/www"))
 SAMPLE = TOOLS.parent / "tests" / "firmware" / "www"
-MODULES = {p.relative_to(UI).as_posix(): p.read_text(encoding="utf-8") for p in UI.rglob("*.js")}
+MODULES = {p.relative_to(folder).as_posix(): p.read_text(encoding="utf-8") for folder in (UI, *PARTS) for p in folder.rglob("*.js")}
 IMPORT = re.compile(r"^import (?:\{([^}]*)\}|\w+) from '([^']+)';", re.M)
 
 
@@ -29,7 +30,7 @@ def imports(source):
 def test_relative_addresses():
     """No page names an address from the root ("/api/...", "/ui/...", "/login"): behind a proxy path
     (Home Assistant) that would leave the device"""
-    pages = [p for p in WWW.rglob("*") if p.suffix in (".js", ".html") and "vendor" not in p.parts]
+    pages = [p for d in (WWW, *PARTS) for p in d.rglob("*") if p.suffix in (".js", ".html") and "vendor" not in p.parts]
     assert len(pages) > 10
     for page in pages:
         assert re.findall(r"""['"`(]/(?:api|ui|login|setup|recovery|flags\.js|i18n\.js)\b[^'"`)\s]*""",
@@ -86,4 +87,18 @@ def test_languages():
     firmware = re.findall(r'"(\w+)"', re.search(r"kLanguages\[\] = \{([^}]*)\}", header)[1])
     listed = re.search(r"^export const languages = \[(.*)\];", MODULES["lib/i18n.js"], re.M)[1]
     assert firmware[0] == "en" and re.findall(r"\['(\w+)',", listed) == firmware
-    assert sorted(p.stem for p in (UI / "lang").glob("*.json")) == sorted(firmware[1:])
+    for folder in (UI, *PARTS):
+        assert sorted(p.stem for p in (folder / "lang").glob("*.json")) == sorted(firmware[1:]), folder
+
+
+def test_optional_parts():
+    """A part adds files to those of the core, it does not replace one. The core loads them only when the
+    device says that it has the part: a static import would stop the pages of every other device"""
+    assert PARTS
+    for folder in PARTS:
+        added = [p.relative_to(folder).as_posix() for p in folder.rglob("*.js")]
+        assert added and not [name for name in added if (UI / name).exists()]
+        core = {p.relative_to(UI).as_posix(): p.read_text(encoding="utf-8") for p in UI.rglob("*.js")}
+        for name, source in core.items():
+            wanted = {posixpath.normpath(posixpath.join(posixpath.dirname(name), path)) for _, path in imports(source)}
+            assert not wanted & set(added), name

@@ -81,7 +81,8 @@ class Contract:
         self.names = set(re.findall(r'\\?"([A-Za-z0-9_]+)\\?"', self.firmware))
         settings = (self.root / "sdkconfig.defaults").read_text(encoding="utf-8")
         own = re.search(r'^CONFIG_LGAL_WEB_UI_DIR="([^"]+)"', settings, re.M)
-        self.pages = _read(p for d in [CORE / "www", *([self.root / own[1]] if own else [])] for p in sorted(d.rglob("*"))
+        web = [CORE / "www", *sorted(CORE.glob("optional/*/www")), *([self.root / own[1]] if own else [])]
+        self.pages = _read(p for d in web for p in sorted(d.rglob("*"))
                            if p.suffix in (".js", ".html") and "vendor" not in p.parts)
         self.mocks = {p.name: p.read_text(encoding="utf-8")
                       for d in (CORE / "tools/mock", self.script.parent) for p in sorted(d.glob("*.py"))}

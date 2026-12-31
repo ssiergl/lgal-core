@@ -185,19 +185,14 @@ def push(dev):
 
 # --- HTTP -----------------------------------------------------------------------------------------
 
-def web_file(path):
-    """The file behind an address below /ui/, as CMakeLists.txt of the core packs them; None: there is none"""
+def web_files(display):
+    """The files below /ui/ as CMakeLists.txt of the core packs them: {path: its files}"""
     ui = device.web_ui()
-    named = {"lgal.css": BRAND / "web/lgal.css", "lib/reef.js": BRAND / "web/reef.js", "logo.svg": BRAND / "logo/lgal-plaque.svg",
-             "icon.svg": WWW / "icon.svg", "apple-touch-icon.png": WWW / "apple-touch-icon.png",
-             "licenses/gpl-3.0.txt": CORE / "LICENSE", "licenses/third-party.txt": device.ROOT / "THIRD-PARTY-NOTICES.txt"}
-    if path in named:
-        return named[path]
-    folder, name = (WWW / "ui", path[5:]) if path.startswith("core/") else (ui, path)
-    if not folder:
-        return None
-    file = (folder / name).resolve()
-    return file if file.is_file() and file.is_relative_to(folder.resolve()) and file.suffix in pack_web.MIME else None
+    return pack_web.find([
+        f"lgal.css={BRAND / 'web/lgal.css'}", f"lib/reef.js={BRAND / 'web/reef.js'}", f"logo.svg={BRAND / 'logo/lgal-plaque.svg'}",
+        f"icon.svg={WWW / 'icon.svg'}", f"apple-touch-icon.png={WWW / 'apple-touch-icon.png'}", f"core/={WWW / 'ui'}",
+        *([f"core/={CORE / 'optional/lgal_display/www'}"] if display else []), f"licenses/gpl-3.0.txt={CORE / 'LICENSE'}",
+        f"licenses/third-party.txt={device.ROOT / 'THIRD-PARTY-NOTICES.txt'}", *([f"./={ui}"] if ui else [])])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -235,11 +230,11 @@ class Handler(BaseHTTPRequestHandler):
         """As the device answers an unknown address; the header marks it for tests/tools/api_contract.py"""
         self.send(404, {"error": {"code": "not_found", "message": "Not found"}}, headers=[("X-Mock-No-Route", "1")])
 
-    def file(self, path, served_as=None):
-        """served_as: the address, when the file itself has no ending that tells its type"""
-        if not path or not path.is_file():
+    def file(self, path, *sources):
+        """A file of the pages; path: its address, which tells the type"""
+        if not sources or not all(f.is_file() for f in sources):
             return err(self, 404, "not_found", "No such file")
-        return self.send(200, path.read_bytes(), pack_web.MIME[pathlib.PurePosixPath(served_as or path).suffix])
+        return self.send(200, pack_web.read(sources), pack_web.MIME[pathlib.PurePosixPath(path).suffix])
 
     def page(self, name):
         """A page of the core with the headers of http::page_headers"""
@@ -331,13 +326,13 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/i18n.js":
             self.send(200, (WWW / "i18n.js").read_bytes() + b"\n" + self.dev.texts.encode(), pack_web.MIME[".js"])
         elif path == "/flags.js":
-            self.file(BRAND / "web/flags.js")
+            self.file(path, BRAND / "web/flags.js")
         elif path == "/favicon.ico":  # browsers ask for it on their own
             self.redirect(301, "ui/icon.svg")
         elif path in ("/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"):  # as does Safari for these
-            self.file(WWW / "apple-touch-icon.png")
+            self.file(path, WWW / "apple-touch-icon.png")
         elif path.startswith("/ui/"):
-            self.file(web_file(path[4:]), path)
+            self.file(path, *web_files(self.dev.display).get(path[4:], []))
         else:
             self.no_route()
 

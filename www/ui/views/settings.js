@@ -3,6 +3,7 @@
 
 // Settings: appearance, time, status LED, display (of the devices that have one), login, the cards of the
 // device, network, MQTT, API keys (pro) and the device (name, pages).
+import { useEffect, useState } from 'preact/hooks';
 import { device } from '../lib/device.js';
 import { html } from '../lib/html.js';
 import { addCore, languages, setLang, t, useLang } from '../lib/i18n.js';
@@ -11,7 +12,6 @@ import { useStore } from '../lib/store.js';
 import { LangPicker } from '../lib/ui.js';
 import { AccountCard, ApiCard } from './account.js';
 import { DeviceCard } from './device.js';
-import { DisplayCard } from './display.js';
 import { LedCard } from './led.js';
 import { MqttCard } from './mqtt.js';
 import { NetworkCard } from './network.js';
@@ -25,6 +25,13 @@ addCore({
     'set.device': 'Device', 'set.setup': 'Setup wizard', 'set.maint': 'Maintenance and firmware update',
   },
 });
+
+// Only a device with a display has the file with this card (optional/lgal_display/www)
+function Display() {
+  const [Card, setCard] = useState(null);
+  useEffect(() => { import('./display.js').then(m => setCard(() => m.DisplayCard)); }, []);
+  return Card && html`<${Card}/>`;
+}
 
 export function SettingsView() {
   const lang = useLang();
@@ -47,7 +54,7 @@ export function SettingsView() {
       </section>
       <${TimeCard} pro=${pro}/>
       <${LedCard}/>
-      ${info?.display && html`<${DisplayCard}/>`}
+      ${info?.display && html`<${Display}/>`}
       <${AccountCard}/>
       ${device.settings && html`<${device.settings} pro=${pro}/>`}
       <${NetworkCard} pro=${pro}/>

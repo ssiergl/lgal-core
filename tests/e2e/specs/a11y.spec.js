@@ -13,6 +13,7 @@ for (const theme of ['light', 'dark']) {
     const found = [];
     for (const hash of ['#/', '#/settings', '#/maintenance', '#/engineering']) {
       await open(page, hash);
+      if (hash === '#/settings') await expect(card(page, 'Display')).toBeVisible();  // it is loaded after the others
       found.push(...await accessibility(page, hash));
     }
     await unlockForTab(page);

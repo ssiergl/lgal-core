@@ -94,8 +94,8 @@ idf_component_register(
 
 # Files of the web pages (lgal/webfiles.h), packed into one block: the shared design, the icons and
 # the time zones of the setup wizard, for a device with a web UI (CONFIG_LGAL_WEB_UI_DIR) also the
-# start page and the shared modules (www/ui, served as core/), its own files and the license texts
-# it shows
+# start page and the shared modules (www/ui, served as core/) with those of the optional parts it uses
+# (LGAL_OPTIONAL, see cmake/device.cmake), its own files and the license texts it shows
 idf_build_get_property(python PYTHON)
 idf_build_get_property(project_dir PROJECT_DIR)
 set(pack "${COMPONENT_DIR}/tools/pack_web.py")
@@ -127,6 +127,14 @@ if(CONFIG_LGAL_WEB_UI_DIR)
     list(APPEND web_files "index.html=${index}" "core/=${web_core}" "licenses/gpl-3.0.txt=${gpl}"
                           "licenses/third-party.txt=${notices}" "./=${web_ui}")
     list(APPEND web_sources "${index}" "${gpl}" "${notices}" ${web_ui_files})
+    foreach(part IN LISTS LGAL_OPTIONAL)
+        set(web_part "${COMPONENT_DIR}/optional/${part}/www")
+        if(IS_DIRECTORY "${web_part}")
+            file(GLOB_RECURSE web_part_files CONFIGURE_DEPENDS "${web_part}/*")
+            list(APPEND web_files "core/=${web_part}")
+            list(APPEND web_sources ${web_part_files})
+        endif()
+    endforeach()
 endif()
 set(web_bin "${CMAKE_CURRENT_BINARY_DIR}/web_files.bin")
 # the list changes when a file is removed, which no time stamp shows

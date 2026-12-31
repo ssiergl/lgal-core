@@ -40,6 +40,16 @@ def test_display(mock):
     assert mock.code("PUT", path, {"brightness": 25}) == 200
 
 
+def test_web_files_of_the_display(mock):
+    """Its card and the texts of it are only in the web UI of a device that has one"""
+    with api_contract.Contract(FIRMWARE, FIRMWARE.parents[1] / "tools/mock/server.py").running() as plain:
+        for client, has in ((mock, True), (plain, False)):
+            assert client.json("GET", "/api/v1/system/info")[1].get("display", False) is has
+            assert client.call("GET", "/ui/core/views/display.js")[0] == (200 if has else 404)
+            texts = client.json("GET", "/ui/core/lang/de.json")[1]
+            assert ("dp.title" in texts) is has and "set.title" in texts
+
+
 def test_busy(contract):
     with contract.running(MOCK_STRICT_AUTH="1") as browser:
         app = api_contract.Client(browser.port)

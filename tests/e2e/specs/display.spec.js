@@ -37,6 +37,8 @@ test('brightness and night mode', async ({ page }) => {
 });
 
 test('only with a display', async ({ page }) => {
+  const asked = [];
+  page.on('request', r => asked.push(r.url()));
   await page.route('**/api/v1/system/info', async route => {
     const answer = await route.fetch();
     const { display, ...info } = await answer.json();
@@ -46,4 +48,5 @@ test('only with a display', async ({ page }) => {
   await open(page, '#/settings');
   await expect(card(page, 'Status LED')).toBeVisible();
   await expect(card(page, 'Display')).toHaveCount(0);
+  expect(asked.filter(url => /display/.test(url))).toEqual([]);  // a device without one does not have the file
 });
