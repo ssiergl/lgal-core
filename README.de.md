@@ -30,6 +30,8 @@ ihre Historie von dort mit.
 - **MQTT** mit TLS und darüber [Home Assistant](#home-assistant): Jedes Gerät meldet sich dort selbst
   mit seinen Entitäten an.
 - Einstellungen, RAM-Log, Ereignis-Hook, Status-LED, Taster, Versorgungsspannung.
+- **Display** mit zwei Tastern, für die Geräte, die eines haben: Helligkeit, ein Nachtmodus und die Bilder,
+  die jedes solche Gerät braucht. Ein Gerät ohne Display baut es gar nicht erst ([Display](#display)).
 - **Start:** die Schritte, die jedes Gerät geht, in der Reihenfolge, in der das Gerät sie aufruft.
   Nach drei Abstürzen hintereinander startet es ohne Netz und macht mit seiner Arbeit weiter
   ([Start](#start)).
@@ -61,6 +63,7 @@ Das Gerät bringt mit:
 | `CONFIG_LGAL_LED_ACTIVE_NAME` (z. B. `dosing`): Name des LED-Zustands in der API, solange das Gerät arbeitet, standardmäßig `active` | `sdkconfig.defaults` |
 | `CONFIG_LGAL_OTA_SOURCE`, `CONFIG_LGAL_OTA_SOURCE_BETA`: Release-Manifeste | `sdkconfig.defaults` |
 | Die Platinen mit Modellname und Pins, die Modulvarianten, die Partitionstabelle ([Bauen](#bauen)) | `boards/`, `variants/`, `partitions.csv` |
+| `LGAL_OPTIONAL`: Teile des Core, die nicht jedes Gerät hat, bisher das [Display](#display) | `CMakeLists.txt` |
 | `CONFIG_LGAL_WEB_UI_DIR` (z. B. `components/webui/www`): Ordner seiner [Weboberfläche](#weboberfläche); ohne eine ist die Wartungsseite die Startseite | `sdkconfig.defaults` |
 | Das [Brand-Repository](https://github.com/ssiergl/lgal-brand) als Submodul `brand/` (oder `LGAL_BRAND_DIR`) | Geräte-Repository |
 | Hooks: OTA-Wächter und -Sperre, Neustart und Werksreset, Links und Infos der Wartungsseite, eigene Texte (`sysapi::add_i18n`), eigene Entitäten, Topics und Befehle für [Home Assistant](#home-assistant) | Anwendungscode |
@@ -98,6 +101,9 @@ project(lgal_example)
   `LGAL_BOARD_ID`.
 - **Partitionstabelle:** eine Datei jedes Geräts, denn ein Update über das Netz kann sie nicht ändern.
   Der Core braucht die Partitionen aus `tests/firmware/partitions.csv`.
+- **Optionale Teile:** Jedes Gerät nutzt den ganzen Core, bis auf die Ordner in `optional/`. Ein Gerät, das
+  einen davon braucht, nennt ihn vor dem `include()` in `LGAL_OPTIONAL`; die anderen bauen ihn nicht und
+  laden auch die Komponenten nicht, die er braucht. Seine Einstellungen kommen nach denen des Core.
 
 ## Start
 
@@ -177,6 +183,67 @@ Es übergibt sie beim [Start](#start): `start::mqtt({.product = "LGAL Example", 
 .topics = put_topics, .commands = {"tank/refill/set"}, .command = run_command})`. Alarm und Warnung kommen
 aus `start::status_light()`, Home Assistant sagt also dasselbe wie das Licht.
 
+## Display
+
+Für Geräte mit einem Display mit ST7796S (480 × 320) an einem eigenen SPI-Bus und zwei Tastern darunter,
+gezeichnet mit [LVGL](https://lvgl.io). Das Gerät schaltet es in seiner `CMakeLists.txt` ein:
+
+```cmake
+set(LGAL_OPTIONAL lgal_display)
+include(components/lgal_core/cmake/device.cmake)
+```
+
+Was das Display zeigt, bestimmt das Gerät. Ein Task ruft es regelmäßig auf, mit den beiden Tastern:
+
+```cpp
+#include "lgal/display/display.h"
+
+namespace ui = lgal::display;
+
+class Tank : public ui::Show {
+public:
+    explicit Tank(lv_obj_t* screen) : frame_(screen, {}), info_(frame_) { frame_.buttons({"Setup"}, {}); }
+
+    void update(ui::Keys& keys, uint32_t now_ms) override {
+        const ui::Device device = ui::this_device();
+        frame_.state(ui::kOk, "All OK");
+        frame_.corner(ui::corner(device).c_str());
+        info_.update(device);
+        if (keys.pressed() == ui::Key::Left) lgal::net::start_setup_ap(true);
+        frame_.pressed(static_cast<int>(keys.down()), keys.progress());
+    }
+    bool alarm() const override { return false; }  // true: Es ist hell
+    bool busy() const override { return false; }   // jemand arbeitet damit: Es bleibt hell
+
+private:
+    ui::Frame frame_;
+    ui::Info info_;
+};
+
+ui::start(kPins, [](lv_obj_t* screen) -> std::unique_ptr<ui::Show> { return std::make_unique<Tank>(screen); });
+ui::register_handlers(server);  // nach start::web_server()
+```
+
+- **Bilder:** `lgal/display/look.h` hat Farben, Schriften und den Rahmen mit dem Zustand oben und dem, was die
+  beiden Taster tun, unten. `lgal/display/pictures.h` hat die Bilder jedes Geräts: den Start mit dem Logo, ein
+  Menü, eine Tabelle, eine Meldung, was das Gerät über sich weiß, das Setup-WLAN und ein Update.
+- **Taster:** gedrückt, oder 3 Sekunden gehalten für alles, was nicht aus Versehen passieren darf; der Rahmen
+  zeigt, wie lange das noch dauert. Beide zusammen 5 Sekunden lang starten das Display neu, das macht es auch
+  einmal am Tag von selbst.
+- **Helligkeit:** anfangs 25 %, weil sein Licht altert, und voll für eine Minute nach einem Tastendruck, bei
+  einem Alarm und solange jemand damit arbeitet. Nachts kann es dunkler sein oder aus, dann schaltet der erste
+  Tastendruck es nur ein. Die Weboberfläche hat eine Karte dafür (`GET/PUT /api/v1/system/display`).
+- **Texte** haben die Sprache der Weboberfläche. Die des Geräts stehen in `lang/<code>.json` einer Komponente,
+  Englisch in `en.json`. `lgal_display_texts("${COMPONENT_DIR}/lang" "tank" "tank_texts")` in ihrer
+  `CMakeLists.txt` macht daraus `tank_texts.h` mit `text(Text::name)`. Bei einem Zeichen, das in keiner Schrift
+  vorkommt, bricht der Bau ab.
+- **Schriften:** [Inter](https://rsms.me/inter/) in fünf Größen, für Chinesisch
+  [Noto Sans CJK](https://github.com/notofonts/noto-cjk). Von den chinesischen Zeichen gibt es nur die, die die
+  Texte brauchen, sie stehen in `src/fonts/characters_zh.txt`. `tools/fonts.sh` macht die Schriften aus den
+  Schriftdateien.
+- **Am Rechner:** `host/` zeichnet dieselben Bilder ohne Gerät, für einen Mock und für Tests. Wie das geht, zeigt
+  das [LGAL Meter](https://github.com/ssiergl/lgal-meter) in `tools/mock/display/` und `tests/display/`.
+
 ## Weboberfläche
 
 Die Weboberfläche läuft im Browser ohne Bauschritt: JavaScript-Module mit
@@ -213,10 +280,11 @@ startApp({
 - **Texte:** Englisch steht im Code, die anderen Sprachen mit denselben Schlüsseln in
   `lang/<code>.json`. Ein Gerät ersetzt einen Text des Core, indem es einen mit demselben Schlüssel
   ergänzt, zum Beispiel um in einer Meldung zu sagen, was es gerade nicht mehr tut.
-- **Einstellungen:** Die Seite hat die Karten des Core (Darstellung, Uhrzeit, Status-LED, Anmeldung,
-  Netzwerk, MQTT, API-Schlüssel, Gerätename). `settings` ist eine Komponente mit den Karten des
-  Geräts, `topics` nennt die MQTT-Topics, die es ergänzt. Die Status-LED nennt den Zustand des
-  arbeitenden Geräts `led.s.active` und `led.n.active`, diese Texte sind zum Ersetzen da.
+- **Einstellungen:** Die Seite hat die Karten des Core (Darstellung, Uhrzeit, Status-LED, das Display
+  eines Geräts, das eines hat, Anmeldung, Netzwerk, MQTT, API-Schlüssel, Gerätename). `settings` ist
+  eine Komponente mit den Karten des Geräts, `topics` nennt die MQTT-Topics, die es ergänzt. Die
+  Status-LED nennt den Zustand des arbeitenden Geräts `led.s.active` und `led.n.active`, diese Texte
+  sind zum Ersetzen da.
 - **Wartung und Engineering:** `busy` sagt den Update-Karten, wann das Gerät arbeitet. `engineering`
   ist eine Komponente mit den Abschnitten der Engineering-Seite, die der Core zeigt, sobald der
   Bereich freigeschaltet ist.
@@ -277,14 +345,14 @@ sich von Gerät zu Gerät unterscheidet, lesen sie aus dessen Dateien: `CMakeLis
 | `mock/server.py` | spielt ein Gerät für seine Webseiten, siehe „Seiten ohne Gerät“ |
 | `pack_web.py` | packt Dateien der Webseiten für die Firmware, der Bau ruft es auf |
 | `csp.py` | schreibt die Content Security Policy der Seiten, der Bau ruft es auf |
-| `check_translations.py` | vergleicht die Übersetzungen der Weboberfläche mit den englischen Texten, die des Core und die des Geräts |
+| `check_translations.py` | vergleicht die Übersetzungen der Weboberfläche und eines Displays mit den englischen Texten, die des Core und die des Geräts |
 | `third_party_notices.py` | schreibt `THIRD-PARTY-NOTICES.txt` aus den Lizenzdateien aller Teile der Firmware |
 
 ## Tests
 
 | Was | Aufruf |
 |---|---|
-| Host-Tests der Teile ohne ESP-IDF-Aufrufe: JSON, Anmeldung, Query-Parameter, Netzwerk- und MQTT-Einstellungen, DNS-Antworten, Namen, WebSocket, OTA-Manifest, Zeitzonen, Uhrenmodul, Versorgungsspannung, Zufallsquelle, Notbetrieb; der gemeinsame Start und Home Assistant mit Ersatz für die anderen Module | `tests/host/run.sh` (`SAN=1`: mit AddressSanitizer und UndefinedBehaviorSanitizer) |
+| Host-Tests der Teile ohne ESP-IDF-Aufrufe: JSON, Anmeldung, Query-Parameter, Netzwerk- und MQTT-Einstellungen, DNS-Antworten, Namen, WebSocket, OTA-Manifest, Zeitzonen, Uhrenmodul, Versorgungsspannung, Zufallsquelle, Notbetrieb, Taster und Helligkeit des Displays; der gemeinsame Start und Home Assistant mit Ersatz für die anderen Module | `tests/host/run.sh` (`SAN=1`: mit AddressSanitizer und UndefinedBehaviorSanitizer) |
 | Fuzzer der Parser, die Eingaben von außerhalb des Geräts sehen | `tests/fuzz/run.sh [Runden] [Seed]` |
 | Statische Analyse | `tests/lint/cppcheck.sh`, für die Weboberfläche ESLint (`tests/lint/eslint.config.js`) und `python3 tools/check_translations.py` |
 | Die Werkzeuge, an einem ausgedachten Geräte-Repository; das nachgestellte Gerät und die Seiten gegen die Firmware | `python3 -m pytest tests/tools` |
