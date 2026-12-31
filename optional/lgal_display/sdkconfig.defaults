@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# LVGL has its settings in conf/lv_conf.h
+# CONFIG_LV_CONF_SKIP is not set
+CONFIG_LV_BUILD_EXAMPLES=n
+CONFIG_LV_BUILD_DEMOS=n

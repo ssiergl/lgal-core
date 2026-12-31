@@ -6,6 +6,7 @@
 // meant for a real device.
 #include <atomic>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -13,10 +14,12 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "lgal/display/display.h"
 #include "lgal/events.h"
 #include "lgal/ha.h"
 #include "lgal/http.h"
 #include "lgal/json.h"
+#include "lgal/net.h"
 #include "lgal/ota.h"
 #include "lgal/settings.h"
 #include "lgal/start.h"
@@ -88,6 +91,41 @@ bool on_command(std::string_view topic, std::string_view payload) {
     return true;
 }
 
+// The display: its name for a moment, then what it knows about itself. The left button starts the setup Wi-Fi
+class Show : public lgal::display::Show {
+public:
+    explicit Show(lv_obj_t* screen) : screen_(screen), start_(std::make_unique<lgal::display::Start>(screen)) {}
+
+    void update(lgal::display::Keys& keys, uint32_t now_ms) override {
+        const lgal::display::Device device = lgal::display::this_device();
+        if (start_) start_->update(device);
+        if (start_ && now_ms - started_ms_ > 2500) {
+            start_.reset();
+            frame_ = std::make_unique<lgal::display::Frame>(screen_, lgal::display::Frame::Place{});
+            frame_->buttons({"Setup"}, {});
+            info_ = std::make_unique<lgal::display::Info>(*frame_);
+        }
+        if (!info_) return;
+        info_->update(device);
+        frame_->state(s_busy ? lgal::display::kWarn : lgal::display::kOk, s_busy ? "Busy" : "Ready");
+        frame_->corner(lgal::display::corner(device).c_str());
+        frame_->pressed(static_cast<int>(keys.down()), keys.progress());
+        if (keys.pressed() == lgal::display::Key::Left) lgal::net::start_setup_ap(true);
+    }
+    bool alarm() const override { return s_busy; }
+    bool busy() const override { return false; }
+
+private:
+    lv_obj_t* screen_;
+    std::unique_ptr<lgal::display::Start> start_;
+    std::unique_ptr<lgal::display::Frame> frame_;
+    std::unique_ptr<lgal::display::Info> info_;
+    uint32_t started_ms_ = lv_tick_get();
+};
+
+constexpr lgal::display::Pins kDisplay{.host = SPI3_HOST, .sclk = GPIO_NUM_16, .mosi = GPIO_NUM_15, .miso = GPIO_NUM_39, .cs = GPIO_NUM_17,
+                                       .dc = GPIO_NUM_18, .reset = GPIO_NUM_41, .backlight = GPIO_NUM_7, .left = GPIO_NUM_21, .right = GPIO_NUM_38};
+
 // A device that adds nothing hands over only its name
 [[maybe_unused]] const lgal::ha::Device kNameOnly{.product = "LGAL Test"};
 
@@ -104,6 +142,7 @@ extern "C" void app_main(void) {
     supply.lost = [] { ESP_LOGW(TAG, "Outputs off"); };
     lgal::start::check_supply(supply);
     if (!lgal::start::clock_module()) ESP_LOGW(TAG, "No clock module");
+    lgal::display::start(kDisplay, [](lv_obj_t* screen) -> std::unique_ptr<lgal::display::Show> { return std::make_unique<Show>(screen); });
 
     lgal::start::network();
     lgal::start::time_sync();
@@ -120,6 +159,7 @@ extern "C" void app_main(void) {
     if (httpd_handle_t server = lgal::start::web_server()) {
         lgal::ws::set_status_writer(write_status);
         lgal::ws::on_message("busy", on_busy);
+        lgal::display::register_handlers(server);
         lgal::http::route(server, "/api/v1/sample", HTTP_GET, get_sample);
         lgal::sysapi::add_info([](lgal::Json& j) { j.kv("busy", s_busy.load()); });
         lgal::sysapi::add_i18n(texts_js_start);

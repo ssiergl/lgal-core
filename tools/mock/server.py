@@ -86,6 +86,10 @@ class Device:
     # the first one it is missing, below the second too low (start::check_supply)
     volts = None
     limits = (12, 20)
+    # True for a device with a display (LGAL_OPTIONAL lgal_display); shown: how bright it is right now in
+    # percent, None: as the settings say
+    display = False
+    shown = None
 
     def __init__(self):
         self.board_rev = env("BOARD_REV") or self.board_rev

@@ -26,6 +26,20 @@ def test_sample(mock):
     assert api_contract.refused(mock, {"GET /api/v1/sample": ("level=3", "level=x", "level=", "ml=0", "ml=1001", "state=maybe")}) == []
 
 
+def test_display(mock):
+    path, night = "/api/v1/system/display", {"enabled": False, "start": "22:00", "end": "07:00", "brightness": 5}
+    assert mock.json("GET", "/api/v1/system/info")[1]["display"] is True
+    assert mock.json("GET", path) == (200, {"brightness": 25, "shown": 25, "night": {**night, "active": False}})
+    for wrong, name in (({"brightness": 4}, "brightness"), ({"brightness": "9"}, "brightness"), ({"night": {"end": "7:00"}}, "night.end"),
+                        ({"night": {"enabled": True, "start": "07:00"}}, "night.end"), ({"night": {"brightness": 101}}, "night.brightness")):
+        assert mock.json("PUT", path, wrong)[1]["error"] == {"code": "invalid_param", "message": name, "field": name}
+    # what is missing stays as it is; for a whole day it is night
+    status, answer = mock.json("PUT", path, {"night": {"enabled": True, "start": "00:00", "end": "23:59"}})
+    assert (status, answer["brightness"], answer["shown"]) == (200, 25, 5 if answer["night"]["active"] else 25)
+    assert mock.json("PUT", path, {"brightness": 50, "night": night})[1] == {"brightness": 50, "shown": 50, "night": {**night, "active": False}}
+    assert mock.code("PUT", path, {"brightness": 25}) == 200
+
+
 def test_busy(contract):
     with contract.running(MOCK_STRICT_AUTH="1") as browser:
         app = api_contract.Client(browser.port)

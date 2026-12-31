@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: noto-sans-cjk
+version: "2.001"
+description: Typeface Noto Sans CJK, a part of its characters as pictures (tools/fonts.sh)
+supplier: 'Organization: Adobe'
+license: OFL-1.1
+copyright: 2014-2019 Adobe
+repository: https://github.com/notofonts/noto-cjk

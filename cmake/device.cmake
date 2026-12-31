@@ -6,17 +6,31 @@
 #
 #   cmake_minimum_required(VERSION 3.22)
 #   set(BOARD "x1v1" CACHE STRING "Board the firmware is built for, see boards/")
+#   set(LGAL_OPTIONAL lgal_display)    # only with parts of the core that not every device has
 #   include(components/lgal_core/cmake/device.cmake)
 #   include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 #   project(lgal_example)
 
-# Settings: those of all devices (sdkconfig.defaults of the core), then those of the device, then those of
-# the module variant; what comes later wins.
+# Settings: those of all devices (sdkconfig.defaults of the core), those of its optional parts, then those of
+# the device, then those of the module variant; what comes later wins.
+#
+# LGAL_OPTIONAL: folders in optional/ of the core that belong to this device. The others are not even built.
 #
 # Module variant (flash size): idf.py -B build-N8R8 -DVARIANT=N8R8 build adds variants/N8R8.defaults and
 # keeps the sdkconfig of that build in its build directory. Without VARIANT: 16 MB flash and ./sdkconfig.
 get_filename_component(lgal_defaults "${CMAKE_CURRENT_LIST_DIR}/../sdkconfig.defaults" ABSOLUTE)
-set(SDKCONFIG_DEFAULTS "${lgal_defaults}" "sdkconfig.defaults")
+set(SDKCONFIG_DEFAULTS "${lgal_defaults}")
+foreach(part IN LISTS LGAL_OPTIONAL)
+    get_filename_component(part_dir "${CMAKE_CURRENT_LIST_DIR}/../optional/${part}" ABSOLUTE)
+    if(NOT EXISTS "${part_dir}/CMakeLists.txt")
+        message(FATAL_ERROR "Unknown LGAL_OPTIONAL '${part}', see optional/ in the core")
+    endif()
+    list(APPEND EXTRA_COMPONENT_DIRS "${part_dir}")
+    if(EXISTS "${part_dir}/sdkconfig.defaults")
+        list(APPEND SDKCONFIG_DEFAULTS "${part_dir}/sdkconfig.defaults")
+    endif()
+endforeach()
+list(APPEND SDKCONFIG_DEFAULTS "sdkconfig.defaults")
 if(DEFINED VARIANT)
     if(NOT EXISTS "${CMAKE_SOURCE_DIR}/variants/${VARIANT}.defaults")
         message(FATAL_ERROR "Unknown VARIANT '${VARIANT}', see variants/")

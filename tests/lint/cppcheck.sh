@@ -14,5 +14,6 @@ cppcheck -q -j4 --std=c++20 --enable=warning,performance,portability --error-exi
     --inline-suppr --suppressions-list=tests/lint/cppcheck-suppressions.txt \
     --template='{file}:{line}: {severity} {id}: {message}' \
     '-Dasm(x)=' -DLGAL_BOARD_ID='"x1v1"' -DLGAL_BOARD_MODEL='"LGAL Test"' -DCONFIG_LWIP_SO_LINGER=1 \
-    -Iinclude \
-    src
+    -Iinclude -Ioptional/lgal_display/include \
+    -i optional/lgal_display/src/fonts \
+    src optional

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Status LED (settings page): what the LED shows right now, what the colours
-// mean, and the night mode that dims the idle light in a time window.
+// mean, and the night mode that dims the idle light in a time window. The
+// display (display.js) has the same night mode.
 import { useEffect, useState } from 'preact/hooks';
 import { api, every } from '../lib/api.js';
 import { html } from '../lib/html.js';
@@ -47,11 +48,33 @@ const kLevels = [0, 10, 25, 50];
 const fieldKey = { 'night.start': 'led.from', 'night.end': 'led.to', 'night.brightness': 'led.bright' };
 
 const draftOf = l => ({ ...l.night });
-const bodyOf = d => ({ night: { enabled: d.enabled, start: d.start, end: d.end, brightness: d.brightness } });
+export const nightOf = d => ({ enabled: d.enabled, start: d.start, end: d.end, brightness: d.brightness });
+const bodyOf = d => ({ night: nightOf(d) });
 
 function Dot({ s }) {
   return html`<i class=${'led-dot' + (s === 'off' ? ' off' : '')} style=${{ '--c': kColor[s] }}></i>`;
 }
+
+// Fields of a night mode: d has its values, set(patch) changes them
+export function NightFields({ d, set, hint, bright, levels }) {
+  const all = levels.includes(d.brightness) ? levels : [...levels, d.brightness].sort((a, b) => a - b);
+  return html`<div class="field"><span class="lbl">${t('led.night')}</span>
+      <${Seg} value=${d.enabled} onChange=${v => set({ enabled: v })} options=${[[false, t('led.night.off')], [true, t('led.night.on')]]}/>
+      <p class="small mut">${hint}</p></div>
+    ${d.enabled && html`<div class="row led-times">
+        <label class="field">${t('led.from')}<input type="time" step="60" value=${d.start} onInput=${e => set({ start: e.target.value })}/></label>
+        <label class="field">${t('led.to')}<input type="time" step="60" value=${d.end} onInput=${e => set({ end: e.target.value })}/></label>
+      </div>
+      <div class="field"><span class="lbl">${bright}</span>
+        <${Seg} value=${d.brightness} onChange=${v => set({ brightness: v })}
+          options=${all.map(b => [b, b === 0 ? t('led.b.0') : b + ' %'])}/></div>`}`;
+}
+
+// What is wrong with it, from the answer to a PUT; names: field of the answer -> text key
+export const nightError = (e, names) => {
+  const f = e.code === 'invalid_param' && e.body && e.body.error && e.body.error.field;
+  return f && names[f] ? t('led.field', { f: t(names[f]) }) : errText(e);
+};
 
 export function LedCard() {
   const [L, setL] = useState(null);
@@ -74,17 +97,13 @@ export function LedCard() {
   const shown = stateOf(L.shown);
   const idle = shown === 'idle_lan' || shown === 'idle_wlan';
   const dim = idle && L.idle_brightness < 100 ? (L.idle_brightness === 0 ? t('led.dark') : t('led.dimmed')) : '';
-  const levels = kLevels.includes(d.brightness) ? kLevels : [...kLevels, d.brightness].sort((a, b) => a - b);
   const submit = e => {
     e.preventDefault();
     if (d.enabled && d.start === d.end) { msg.err(t('led.same')); return; }
     setBusy(true);
     api('PUT', 'api/v1/system/led', bodyOf(d))
       .then(j => { take(j, true); msg.ok(t('led.saved')); })
-      .catch(e => {
-        const f = e.code === 'invalid_param' && e.body && e.body.error && e.body.error.field;
-        msg.err(f && fieldKey[f] ? t('led.field', { f: t(fieldKey[f]) }) : errText(e));
-      })
+      .catch(e => msg.err(nightError(e, fieldKey)))
       .finally(() => setBusy(false));
   };
 
@@ -95,16 +114,7 @@ export function LedCard() {
     <details class="led-legend"><summary class="small">${t('led.legend')}</summary>
       <ul>${kLegend.map(s => html`<li><${Dot} s=${s}/><span class="small">${t('led.s.' + s)}</span></li>`)}</ul>
     </details>
-    <div class="field"><span class="lbl">${t('led.night')}</span>
-      <${Seg} value=${d.enabled} onChange=${v => set({ enabled: v })} options=${[[false, t('led.night.off')], [true, t('led.night.on')]]}/>
-      <p class="small mut">${t('led.night.hint')}</p></div>
-    ${d.enabled && html`<div class="row led-times">
-        <label class="field">${t('led.from')}<input type="time" step="60" value=${d.start} onInput=${e => set({ start: e.target.value })}/></label>
-        <label class="field">${t('led.to')}<input type="time" step="60" value=${d.end} onInput=${e => set({ end: e.target.value })}/></label>
-      </div>
-      <div class="field"><span class="lbl">${t('led.bright')}</span>
-        <${Seg} value=${d.brightness} onChange=${v => set({ brightness: v })}
-          options=${levels.map(b => [b, b === 0 ? t('led.b.0') : b + ' %'])}/></div>`}
+    <${NightFields} d=${d} set=${set} hint=${t('led.night.hint')} bright=${t('led.bright')} levels=${kLevels}/>
     <${SaveBar} busy=${busy} dirty=${dirty} onDiscard=${() => { setDraft(draftOf(L)); msg.clear(); }}/>
     ${msg.node}
   </form>`;

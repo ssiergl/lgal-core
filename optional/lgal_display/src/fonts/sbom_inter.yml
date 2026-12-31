@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: inter
+version: "4.001"
+description: Typeface Inter, a part of its characters as pictures (tools/fonts.sh)
+supplier: 'Person: The Inter Project Authors'
+license: OFL-1.1
+copyright: 2016 The Inter Project Authors
+repository: https://github.com/rsms/inter

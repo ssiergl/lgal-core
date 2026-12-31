@@ -37,6 +37,7 @@ def ui(repo, tmp_path, monkeypatch):
     web_ui(core, CORE, de=CORE_DE)
     web_ui(own, OWN, de=OWN_DE)
     monkeypatch.setattr(check_translations, "CORE_UI", core)
+    monkeypatch.setattr(check_translations, "OPTIONAL", tmp_path / "optional")
     with open(repo / "sdkconfig.defaults", "a") as f:
         f.write('CONFIG_LGAL_WEB_UI_DIR="components/webui/www"\n')
     return core, own
@@ -90,6 +91,24 @@ def test_sources_of_the_device(ui, capsys, more, message):
     web_ui(ui[1], OWN + more, de=OWN_DE)
     code, out = run(capsys)
     assert code == 1 and f"LGAL Test: {message}" in out.splitlines()
+
+
+@pytest.mark.parametrize("german,problems", [
+    ({"menu": "Menü", "left": "Noch {n}"}, []),
+    ({"menu": "Menü"}, ["missing left"]),
+    ({"menu": "Menü", "left": "Noch {x}", "old": "Alt"}, ["unknown key old", "left has placeholders ['x'], English ['n']"]),
+])
+def test_display(ui, repo, tmp_path, capsys, german, problems):
+    """The texts of a display, of the core and of the device"""
+    for folder, name in ((tmp_path / "optional", "lgal_display"), (repo / "components", "test_display")):
+        (folder / name / "lang").mkdir(parents=True)
+        for code, texts in (("en", {"menu": "Menu", "left": "{n} left"}), ("de", german)):
+            (folder / name / "lang" / f"{code}.json").write_text(json.dumps(texts), encoding="utf-8")
+    code, out = run(capsys)
+    assert code == bool(problems)
+    for name in ("lgal_display", "test_display"):
+        assert [f"{name}: de: {p}" for p in problems] + [f"{name}: 2 strings, 1 languages, {len(problems)} problems"] == \
+            [line for line in out.splitlines() if line.startswith(name)]
 
 
 def test_no_texts_found(ui, capsys):

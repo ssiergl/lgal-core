@@ -19,6 +19,7 @@ import server  # noqa: E402
 
 
 class Test(server.Device):
+    display = True
     texts = (HERE / "main/texts.js").read_text(encoding="utf-8")
 
     def __init__(self):

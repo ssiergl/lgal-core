@@ -1,15 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Settings: appearance, time, status LED, login, the cards of the device, network, MQTT, API keys
-// (pro) and the device (name, pages).
+// Settings: appearance, time, status LED, display (of the devices that have one), login, the cards of the
+// device, network, MQTT, API keys (pro) and the device (name, pages).
 import { device } from '../lib/device.js';
 import { html } from '../lib/html.js';
 import { addCore, languages, setLang, t, useLang } from '../lib/i18n.js';
 import { setClock, setMode, setTheme, usePrefs } from '../lib/prefs.js';
+import { useStore } from '../lib/store.js';
 import { LangPicker } from '../lib/ui.js';
 import { AccountCard, ApiCard } from './account.js';
 import { DeviceCard } from './device.js';
+import { DisplayCard } from './display.js';
 import { LedCard } from './led.js';
 import { MqttCard } from './mqtt.js';
 import { NetworkCard } from './network.js';
@@ -27,6 +29,7 @@ addCore({
 export function SettingsView() {
   const lang = useLang();
   const prefs = usePrefs();
+  const { info } = useStore();
   const pro = prefs.mode === 'pro';
   const seg = (value, options, set) => html`<div class="seg">${options.map(([v, label]) =>
     html`<button class=${value === v ? 'on' : ''} onClick=${() => set(v)}>${label}</button>`)}</div>`;
@@ -44,6 +47,7 @@ export function SettingsView() {
       </section>
       <${TimeCard} pro=${pro}/>
       <${LedCard}/>
+      ${info?.display && html`<${DisplayCard}/>`}
       <${AccountCard}/>
       ${device.settings && html`<${device.settings} pro=${pro}/>`}
       <${NetworkCard} pro=${pro}/>

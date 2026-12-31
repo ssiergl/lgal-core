@@ -1,0 +1,21 @@
+{
+  "menu": "Menu",
+  "next": "Next",
+  "ok": "OK",
+  "hold": "Hold OK",
+  "back": "Back",
+  "info": "Information",
+  "setup": "Setup Wi-Fi",
+  "setup_on": "Setup Wi-Fi is on",
+  "setup_password": "The password is on the label of the device.",
+  "device": "Device",
+  "name": "Name",
+  "address": "Address",
+  "network": "Network",
+  "wifi": "Wi-Fi",
+  "firmware": "Firmware",
+  "no_network": "No network",
+  "updating": "New firmware",
+  "updating_hint": "Do not switch the device off.",
+  "starting": "Starting …"
+}

@@ -69,11 +69,12 @@ class Contract:
 
     def __init__(self, root, mock, query=None):
         self.root, self.script, self.query = pathlib.Path(root), pathlib.Path(mock), query or {}
-        folders = [CORE / "src", CORE / "include", self.root / "main",
+        # with the optional parts of the core: the pages only ask for what the device has (/api/v1/system/info)
+        folders = [CORE / "src", CORE / "include", *sorted(CORE.glob("optional/*/src")), self.root / "main",
                    *(d for d in sorted((self.root / "components").glob("*")) if d.name != "lgal_core")]
         # without the web files, they are the other side of the contract
         self.sources = [p for d in folders for p in sorted(d.rglob("*"))
-                        if p.suffix in (".cpp", ".h", ".c") and not {"www", "tests"} & set(p.relative_to(d).parts)]
+                        if p.suffix in (".cpp", ".h", ".c") and not {"www", "tests", "fonts"} & set(p.relative_to(d).parts)]
         self.firmware = _read(self.sources)
         self.routes = {(path, method) for path, method, _ in _routes(self.firmware)}
         # every name in quotes, also inside the text of a format (\"heap_free\":%u)

@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Build check: a minimal firmware with the core alone, set up the way a device sets it up
-# (cmake/device.cmake, sdkconfig.defaults, boards/, the brand repository). Needs a checkout of lgal-brand:
+# Build check: a minimal firmware with the core and its optional parts alone, set up the way a device sets it
+# up (cmake/device.cmake, sdkconfig.defaults, boards/, the brand repository). Needs a checkout of lgal-brand:
 #   idf.py -C tests/firmware -DLGAL_BRAND_DIR=<lgal-brand> build
 cmake_minimum_required(VERSION 3.22)
 
@@ -18,6 +18,7 @@ endif()
 set(EXTRA_COMPONENT_DIRS "${core_dir}")
 
 set(BOARD "x1v1" CACHE STRING "Board the firmware is built for, see boards/")
+set(LGAL_OPTIONAL lgal_display)
 include("${core_dir}/cmake/device.cmake")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(lgal_core_test)

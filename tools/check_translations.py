@@ -12,6 +12,8 @@ in the device with add({ en: { … } }), every other language in lang/<code>.jso
   - a translation uses other placeholders ({n}, {v} …) than the English text,
   - the device replaces a text of the core by one with a placeholder that text does not have,
   - the code calls t('key') with a literal key without an English text.
+The texts of a display are in files only, lang/en.json has the English ones: of the core in optional/, of the
+device in its components.
 
     python3 tools/check_translations.py     (in a device: components/lgal_core/tools/…)
 """
@@ -24,6 +26,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import device  # noqa: E402
 
 CORE_UI = device.CORE / "www" / "ui"
+OPTIONAL = device.CORE / "optional"
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 
@@ -69,6 +72,28 @@ def placeholders(text):
     return set(PLACEHOLDER.findall(" ".join(text) if isinstance(text, list) else text))
 
 
+def compare(en, code, tr):
+    """The errors of one language against the English texts"""
+    errors = [f"{code}: missing {k}" for k in sorted(set(en) - set(tr))]
+    errors += [f"{code}: unknown key {k}" for k in sorted(set(tr) - set(en))]
+    for k in sorted(set(en) & set(tr)):
+        if isinstance(en[k], list) or isinstance(tr[k], list):
+            if not (isinstance(tr[k], list) and isinstance(en[k], list) and len(tr[k]) == len(en[k])):
+                errors.append(f"{code}: {k} must be a list of {len(en[k]) if isinstance(en[k], list) else 0}")
+                continue
+        a, b = placeholders(en[k]), placeholders(tr[k])
+        if a != b:
+            errors.append(f"{code}: {k} has placeholders {sorted(b)}, English {sorted(a)}")
+    return errors
+
+
+def check_display(folder):
+    """The same as check() for the texts of a display in this folder"""
+    texts = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(folder.glob("*.json"))}
+    en = texts.pop("en")
+    return en, list(texts), [e for code, tr in texts.items() for e in compare(en, code, tr)]
+
+
 def check(ui, call, core=None):
     """Checks the web UI in the folder ui, whose sources define their texts with call(); core: the
     English texts of the core for a device. Returns its English texts, its languages and the errors."""
@@ -93,18 +118,7 @@ def check(ui, call, core=None):
 
     languages = sorted((ui / "lang").glob("*.json"))
     for path in languages:
-        tr = json.loads(path.read_text(encoding="utf-8"))
-        code = path.stem
-        errors += [f"{code}: missing {k}" for k in sorted(set(en) - set(tr))]
-        errors += [f"{code}: unknown key {k}" for k in sorted(set(tr) - set(en))]
-        for k in sorted(set(en) & set(tr)):
-            if isinstance(en[k], list) or isinstance(tr[k], list):
-                if not (isinstance(tr[k], list) and isinstance(en[k], list) and len(tr[k]) == len(en[k])):
-                    errors.append(f"{code}: {k} must be a list of {len(en[k]) if isinstance(en[k], list) else 0}")
-                    continue
-            a, b = placeholders(en[k]), placeholders(tr[k])
-            if a != b:
-                errors.append(f"{code}: {k} has placeholders {sorted(b)}, English {sorted(a)}")
+        errors += compare(en, path.stem, json.loads(path.read_text(encoding="utf-8")))
 
     for name, src in sources:
         for m in re.finditer(r"\bt\((['\"])([\w.\-]+)\1\s*[,)]", src):
@@ -117,6 +131,8 @@ def main():
     parts = [("core", *check(CORE_UI, "addCore"))]
     if own := device.web_ui():
         parts.append((device.name(), *check(own, "add", parts[0][1])))
+    for english in sorted([*OPTIONAL.glob("*/lang/en.json"), *device.ROOT.glob("components/*/lang/en.json")]):
+        parts.append((english.parts[-3], *check_display(english.parent)))
     failed = False
     for name, en, languages, errors in parts:
         for e in errors:

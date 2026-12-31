@@ -50,9 +50,11 @@ TIME = {"timezone": "CET-1CEST,M3.5.0,M10.5.0/3", "ntp_server": "pool.ntp.org", 
 NET = {"mode": "auto",
        "lan": {"dhcp": True, "ip": "", "netmask": "", "gateway": "", "dns1": "", "dns2": ""},
        "wlan": {"ssid": "HomeNet", "password_set": True, "dhcp": True, "ip": "", "netmask": "", "gateway": "", "dns1": "", "dns2": ""}}
+AP = {"until": 0}  # the setup Wi-Fi: only a device with a display can switch it on (net::start_setup_ap)
 SCAN = {"state": "idle", "t": 0}
 TEST = {"state": "idle", "t": 0, "ok": True}
 LED = {"enabled": False, "start": "22:00", "end": "07:00", "brightness": 0}
+DISPLAY = {"brightness": 25, "night": {**LED, "brightness": 5}}
 SETUP = {"completed": not FACTORY}
 SYS = {"coredump": not DEMO, "boot": time.time(), "down_until": 0, "restarted": False, "version": "0.5.0-dev",
        "partition": "ota_0", "invalid": None, "unconfirmed": False}
@@ -369,9 +371,10 @@ def info_json():
         "system": {"uptime_s": uptime(), "reset_reason": "SW", "heap_free": 182000, "heap_min_free": 151000,
                    "heap_largest_block": 98000, "psram_free": 8200000, "coredump": SYS["coredump"]},
         "network": {"active": status["active"], "eth_present": True, "eth_link": True, "eth_ip": lan["ip"],
-                    "wlan": wlan["state"], "wlan_ip": wlan["ip"], "ap_active": False, "ap_clients": 0},
+                    "wlan": wlan["state"], "wlan_ip": wlan["ip"], "ap_active": status["ap"]["active"], "ap_clients": 0},
         "time": time_json(), **language_json(), "device_name": NAMES["name"], "links": LINKS, "board_rev": DEV.board_rev,
-        **({} if DEV.volts is None else {"supply": {"state": supply_state(), "volts": DEV.volts}}), **DEV.info()}
+        **({} if DEV.volts is None else {"supply": {"state": supply_state(), "volts": DEV.volts}}),
+        **({"display": True} if DEV.display else {}), **DEV.info()}
 
 
 def language_json():
@@ -386,12 +389,23 @@ def time_json():
             "rtc_ok": TIME["rtc_ok"], "rtc_lost": False, "timezone": TIME["timezone"], "ntp_server": TIME["ntp_server"]}
 
 
-def led_json():
+def night_json(night):
+    """A night mode (sysapi::write_night)"""
     lt = time.localtime(time.time() + CLOCK["ahead"])
     m = lt.tm_hour * 60 + lt.tm_min
-    st, en = (int(LED[k][:2]) * 60 + int(LED[k][3:]) for k in ("start", "end"))
-    active = LED["enabled"] and st != en and ((st <= m < en) if st < en else (m >= st or m < en))
-    return {"shown": "warning", "idle_brightness": LED["brightness"] if active else 100, "night": {**LED, "active": active}}
+    st, en = (int(night[k][:2]) * 60 + int(night[k][3:]) for k in ("start", "end"))
+    return {**night, "active": night["enabled"] and st != en and ((st <= m < en) if st < en else (m >= st or m < en))}
+
+
+def led_json():
+    night = night_json(LED)
+    return {"shown": "warning", "idle_brightness": LED["brightness"] if night["active"] else 100, "night": night}
+
+
+def display_json():
+    night = night_json(DISPLAY["night"])
+    bright = night["brightness"] if night["active"] else DISPLAY["brightness"]
+    return {"brightness": DISPLAY["brightness"], "shown": bright if DEV.shown is None else DEV.shown, "night": night}
 
 
 def put_names(h, body):
@@ -408,26 +422,40 @@ def put_names(h, body):
     return h.send(200, names_json())
 
 
-def put_led(h, body):
-    n = body.get("night")
+def percent(v, least=0):
+    return isinstance(v, int) and not isinstance(v, bool) and least <= v <= 100
+
+
+def read_night(n, night):
+    """The members in n go into night (sysapi::read_night) -> the name of a wrong one"""
     if not isinstance(n, dict):
-        return field(h, "night")
-    new = dict(LED)
+        return "night"
+    new = {**night, **{k: n[k] for k in night if k in n}}
+    if not isinstance(new["enabled"], bool):
+        return "night.enabled"
     for k in ("start", "end"):
-        if k in n:
-            if not isinstance(n[k], str) or not HM.match(n[k]):
-                return field(h, "night." + k)
-            new[k] = n[k]
-    if "brightness" in n:
-        if not isinstance(n["brightness"], int) or not 0 <= n["brightness"] <= 100:
-            return field(h, "night.brightness")
-        new["brightness"] = n["brightness"]
-    if "enabled" in n:
-        new["enabled"] = bool(n["enabled"])
+        if not isinstance(new[k], str) or not HM.match(new[k]):
+            return "night." + k
     if new["enabled"] and new["start"] == new["end"]:
-        return field(h, "night.end")
-    LED.update(new)
-    return h.send(200, led_json())
+        return "night.end"
+    if not percent(new["brightness"]):
+        return "night.brightness"
+    night.update(new)
+    return None
+
+
+def put_led(h, body):
+    wrong = read_night(body.get("night"), LED)
+    return field(h, wrong) if wrong else h.send(200, led_json())
+
+
+def put_display(h, body):
+    bright = body.get("brightness", DISPLAY["brightness"])
+    wrong = "brightness" if not percent(bright, 5) else read_night(body["night"], DISPLAY["night"]) if "night" in body else None
+    if wrong:
+        return field(h, wrong)
+    DISPLAY["brightness"] = bright
+    return h.send(200, display_json())
 
 
 def put_time(h, body):
@@ -473,6 +501,8 @@ def system_route(h, method, name, q, body):
         return put_names(h, body) if method == "PUT" else h.send(200, names_json())
     if name == "led":
         return put_led(h, body) if method == "PUT" else h.send(200, led_json())
+    if name == "display":  # also without one: the pages only ask for it when there is one
+        return put_display(h, body) if method == "PUT" else h.send(200, display_json())
     if name == "time":
         return put_time(h, body) if method == "PUT" else h.send(200, time_json())
     if name == "log" and method == "GET":
@@ -532,7 +562,7 @@ def net_status():
             "wlan": {"configured": bool(NET["wlan"]["ssid"]), "ssid": NET["wlan"]["ssid"], "state": "connected" if on_wlan else "off",
                      "ip": "192.168.1.77" if on_wlan else None, **({"rssi": -61} if on_wlan else {}),
                      "address": {**by_dhcp, "ip": "192.168.1.77"} if on_wlan else None},
-            "ap": {"active": False, "clients": 0}}
+            "ap": {"active": time.time() < AP["until"], "clients": 0}}
 
 
 def put_net(h, body):

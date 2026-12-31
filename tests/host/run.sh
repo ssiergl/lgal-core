@@ -26,7 +26,7 @@ suite() {
     for s in "$@"; do srcs="$srcs src/$s"; done
     echo
     # shellcheck disable=SC2086  # $CXX and $srcs are word lists
-    $CXX -I include -I tests/host/stubs "tests/host/test_$name.cpp" $srcs -o "$OUT/$name"
+    $CXX -I include -I optional/lgal_display/include -I tests/host/stubs "tests/host/test_$name.cpp" $srcs -o "$OUT/$name"
     "$OUT/$name"
 }
 
@@ -48,3 +48,5 @@ suite emergency emergency.cpp
 suite start start.cpp emergency.cpp supply_core.cpp json.cpp
 suite webfiles webfiles_core.cpp
 suite entropy
+suite display ../optional/lgal_display/src/keys.cpp ../optional/lgal_display/src/light.cpp \
+    ../optional/lgal_display/src/language.cpp

@@ -30,6 +30,8 @@ and keeps its history from there.
 - **MQTT** with TLS, and over it [Home Assistant](#home-assistant): every device announces itself
   there with its entities.
 - Settings, RAM log, event hook, status LED, button, supply voltage.
+- **Display** with two buttons, for the devices that have one: brightness, a night mode and the pictures that
+  every such device needs. A device without a display does not even build it ([Display](#display)).
 - **Start:** the steps that every device takes, in the order the device calls them. After three
   crashes in a row it starts without the network and goes on with its work ([Start](#start)).
 - **Build:** the ESP-IDF settings of all devices, and the choice of the circuit board and the module
@@ -60,6 +62,7 @@ The device provides:
 | `CONFIG_LGAL_LED_ACTIVE_NAME` (e.g. `dosing`): API name of the LED state while the device is at work, `active` by default | `sdkconfig.defaults` |
 | `CONFIG_LGAL_OTA_SOURCE`, `CONFIG_LGAL_OTA_SOURCE_BETA`: release manifests | `sdkconfig.defaults` |
 | The circuit boards with model name and pins, the module variants, the partition table ([Build](#build)) | `boards/`, `variants/`, `partitions.csv` |
+| `LGAL_OPTIONAL`: parts of the core that not every device has, so far the [display](#display) | `CMakeLists.txt` |
 | `CONFIG_LGAL_WEB_UI_DIR` (e.g. `components/webui/www`): folder of its [web UI](#web-ui); without one the start page is the maintenance page | `sdkconfig.defaults` |
 | The [brand repository](https://github.com/ssiergl/lgal-brand) as submodule `brand/` (or `LGAL_BRAND_DIR`) | device repository |
 | Hooks: OTA guard and lock, restart and factory reset, links and info of the maintenance page, its own texts (`sysapi::add_i18n`), its entities, topics and commands for [Home Assistant](#home-assistant) | application code |
@@ -94,6 +97,9 @@ project(lgal_example)
   (`#include LGAL_BOARD_HEADER`). The code gets both, and the board ID as `LGAL_BOARD_ID`.
 - **Partition table:** a file of each device, since an update over the network cannot change it. The
   core needs the partitions of `tests/firmware/partitions.csv`.
+- **Optional parts:** every device uses all of the core, except for the folders in `optional/`. A device that
+  needs one names it in `LGAL_OPTIONAL` before the `include()`; the others do not build it and do not load the
+  components it needs. Its settings come after those of the core.
 
 ## Start
 
@@ -171,6 +177,64 @@ It hands them over at the [start](#start): `start::mqtt({.product = "LGAL Exampl
 add_entities, .topics = put_topics, .commands = {"tank/refill/set"}, .command = run_command})`. Alarm and
 warning come from `start::status_light()`, so Home Assistant says the same as the light.
 
+## Display
+
+For devices with a display with ST7796S (480 × 320) on an SPI bus of its own and two buttons below it, drawn with
+[LVGL](https://lvgl.io). The device switches it on in its `CMakeLists.txt`:
+
+```cmake
+set(LGAL_OPTIONAL lgal_display)
+include(components/lgal_core/cmake/device.cmake)
+```
+
+What the display shows is up to the device. A task calls it regularly, with the two buttons:
+
+```cpp
+#include "lgal/display/display.h"
+
+namespace ui = lgal::display;
+
+class Tank : public ui::Show {
+public:
+    explicit Tank(lv_obj_t* screen) : frame_(screen, {}), info_(frame_) { frame_.buttons({"Setup"}, {}); }
+
+    void update(ui::Keys& keys, uint32_t now_ms) override {
+        const ui::Device device = ui::this_device();
+        frame_.state(ui::kOk, "All OK");
+        frame_.corner(ui::corner(device).c_str());
+        info_.update(device);
+        if (keys.pressed() == ui::Key::Left) lgal::net::start_setup_ap(true);
+        frame_.pressed(static_cast<int>(keys.down()), keys.progress());
+    }
+    bool alarm() const override { return false; }  // true: it is bright
+    bool busy() const override { return false; }   // somebody works with it: it stays bright
+
+private:
+    ui::Frame frame_;
+    ui::Info info_;
+};
+
+ui::start(kPins, [](lv_obj_t* screen) -> std::unique_ptr<ui::Show> { return std::make_unique<Tank>(screen); });
+ui::register_handlers(server);  // after start::web_server()
+```
+
+- **Pictures:** `lgal/display/look.h` has colours, fonts and the frame with the state at the top and what the two
+  buttons do at the bottom, `lgal/display/pictures.h` the pictures of every device: its start with the logo, a menu,
+  a table, a message, what it knows about itself, the setup Wi-Fi and an update.
+- **Buttons:** pressed, or held for 3 seconds for what must not happen by accident; the frame shows how long that
+  still takes. Both together for 5 seconds start the display again, which it also does once a day by itself.
+- **Brightness:** 25 % at first, because its light ages, and full for a minute after a press, during an alarm and
+  as long as somebody works with it. At night it can be darker or off, then the first press only switches it on. The
+  web UI has a card for it (`GET/PUT /api/v1/system/display`).
+- **Texts** are in the language of the web UI. Those of the device are in `lang/<code>.json` of a component,
+  English in `en.json`. `lgal_display_texts("${COMPONENT_DIR}/lang" "tank" "tank_texts")` in its `CMakeLists.txt`
+  makes `tank_texts.h` out of them, with `text(Text::name)`. The build stops at a character that is in no font.
+- **Fonts:** [Inter](https://rsms.me/inter/) in five sizes, for Chinese
+  [Noto Sans CJK](https://github.com/notofonts/noto-cjk). Of the Chinese characters there are only those that the texts
+  need, `src/fonts/characters_zh.txt` lists them. `tools/fonts.sh` makes the fonts out of the font files.
+- **On a computer:** `host/` draws the same pictures without a device, for a mock and for tests. The
+  [LGAL Meter](https://github.com/ssiergl/lgal-meter) shows how, in `tools/mock/display/` and `tests/display/`.
+
 ## Web UI
 
 The web UI runs in the browser without a build step: JavaScript modules with
@@ -207,10 +271,10 @@ startApp({
 - **Texts:** English stands in the code, the other languages in `lang/<code>.json` with the same
   keys. A device replaces a text of the core by adding one with the same key, for example to say in
   a message what it stops doing.
-- **Settings:** the page has the cards of the core (appearance, time, status LED, sign-in, network,
-  MQTT, API keys, device name). `settings` is a component with the cards of the device, `topics`
-  lists the MQTT topics it adds. The status LED calls the state of the device at work `led.s.active` and
-  `led.n.active`, texts to replace.
+- **Settings:** the page has the cards of the core (appearance, time, status LED, the display of a device
+  that has one, sign-in, network, MQTT, API keys, device name). `settings` is a component with the cards
+  of the device, `topics` lists the MQTT topics it adds. The status LED calls the state of the device at
+  work `led.s.active` and `led.n.active`, texts to replace.
 - **Maintenance and engineering:** `busy` tells the update cards when the device is at work.
   `engineering` is a component with the sections of the engineering page, which the core shows once
   the area is unlocked.
@@ -270,14 +334,14 @@ between devices they read from its files: `CMakeLists.txt`, `sdkconfig.defaults`
 | `mock/server.py` | plays a device for its web pages, see "Pages without a device" |
 | `pack_web.py` | packs files of the web pages for the firmware, the build calls it |
 | `csp.py` | writes the Content Security Policy of the pages, the build calls it |
-| `check_translations.py` | compares the translations of the web UI with the English texts, those of the core and of the device |
+| `check_translations.py` | compares the translations of the web UI and of a display with the English texts, those of the core and of the device |
 | `third_party_notices.py` | writes `THIRD-PARTY-NOTICES.txt` from the license files of all parts of the firmware |
 
 ## Tests
 
 | What | Run |
 |---|---|
-| Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, time zones, clock module, supply voltage, random source, emergency mode; the common start and Home Assistant with stand-ins for the other modules | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
+| Host tests of the parts without ESP-IDF calls: JSON, sign-in, query parameters, network and MQTT settings, DNS answers, names, WebSocket, OTA manifest, time zones, clock module, supply voltage, random source, emergency mode, buttons and brightness of the display; the common start and Home Assistant with stand-ins for the other modules | `tests/host/run.sh` (`SAN=1`: with AddressSanitizer and UndefinedBehaviorSanitizer) |
 | Fuzzer of the parsers that see input from outside the device | `tests/fuzz/run.sh [rounds] [seed]` |
 | Static analysis | `tests/lint/cppcheck.sh`, for the web UI ESLint (`tests/lint/eslint.config.js`) and `python3 tools/check_translations.py` |
 | The tools, against a made-up device repository; the mock and the pages against the firmware | `python3 -m pytest tests/tools` |

@@ -5,9 +5,9 @@
 """Writes THIRD-PARTY-NOTICES.txt of the device repository from the license files of the
 components that end up in its firmware image.
 
-The texts are copied from the local ESP-IDF tree ($IDF_PATH), the managed components of the device
-and, when it has a web UI, the vendored web libraries (www/ui/vendor of the core, vendor/ in the
-folder of its own web UI), so nothing is typed by hand.
+The texts are copied from the local ESP-IDF tree ($IDF_PATH), the managed components of the device,
+the fonts of a display (optional/lgal_display) and, when it has a web UI, the vendored web libraries
+(www/ui/vendor of the core, vendor/ in the folder of its own web UI), so nothing is typed by hand.
 The list below names every part the LG Aquatic Life devices use, a device gets those it has. A
 component the list does not know stops the tool, so no license is forgotten.
 
@@ -130,6 +130,8 @@ def collect(idf_ver):
         ("ESP-IDF (framework, drivers, Wi-Fi/PHY libraries)", idf_ver, APACHE, ESPRESSIF, None),
         ("Mbed TLS (in ESP-IDF)", idf_ver, APACHE, "ARM Limited and the Mbed TLS contributors", None),
     ]
+    known.add("espressif__cmake_utilities")  # only takes part in the build
+    managed("espressif__esp_lcd_st7796", "espressif/esp_lcd_st7796", APACHE, ESPRESSIF)
     managed("espressif__mdns", "espressif/mdns", APACHE, ESPRESSIF)
     managed("espressif__mqtt", "espressif/mqtt", APACHE, ESPRESSIF)
     managed("espressif__w5500", "espressif/w5500", APACHE, ESPRESSIF)
@@ -161,6 +163,12 @@ def collect(idf_ver):
             lambda: text(mc("joltwallet__littlefs", "LICENSE")))
     managed("joltwallet__littlefs", "littlefs", "BSD-3-Clause", "The littlefs authors, Arm Limited",
             lambda: text(mc("joltwallet__littlefs", "src", "littlefs", "LICENSE.md")), "(in joltwallet/littlefs)")
+    managed("lvgl__lvgl", "LVGL (display)", "MIT", "LVGL Kft", lambda: text(mc("lvgl__lvgl", "LICENCE.txt")))
+    fonts = os.path.join(device.CORE, "optional", "lgal_display", "src", "fonts")
+    managed("lvgl__lvgl", "Inter (font of the display)", "OFL-1.1", "The Inter Project Authors",
+            lambda: text(os.path.join(fonts, "OFL-Inter.txt")), "4.001")
+    managed("lvgl__lvgl", "Noto Sans CJK (Chinese font of the display)", "OFL-1.1", "Adobe",
+            lambda: text(os.path.join(fonts, "OFL-NotoSansCJK.txt")), "2.001")
     library("preact", "Preact and preact/hooks (web UI)", "MIT", "Jason Miller", lambda: text(vendor("LICENSE-preact")))
 
     if missing := sorted((components | set(libraries)) - known):

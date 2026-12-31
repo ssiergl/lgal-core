@@ -12,8 +12,19 @@ every version has a tag `v<version>`.
 
 ### Added
 
+- A part of the core that a device can leave out: `set(LGAL_OPTIONAL …)` in its `CMakeLists.txt` names the folders
+  of `optional/` it uses (README, "Build"). A device without that line builds as before.
+- The display as the first of them (README, "Display"): ST7796S with 480 × 320 on an SPI bus of its own and two
+  buttons, drawn with LVGL. It has the pictures that every device needs (start, menu, information, setup Wi-Fi,
+  update), dims itself because its light ages, gets bright after a press and on an alarm, can be darker or off at
+  night and starts again once a day. `GET/PUT /api/v1/system/display` and a card in the settings set its brightness;
+  `GET /api/v1/system/info` tells with `display` that the device has one.
 - `timesync::local_minute()`, `sysapi::write_night()` and `read_night()`: the night mode of the status LED, for other
   lights of a device as well. `http::param_error()` answers a wrong value with the name of its field.
+
+### Changed
+
+- `check_translations.py` also compares the texts of a display.
 
 ## 3.3.0 – 2026-12-30
 

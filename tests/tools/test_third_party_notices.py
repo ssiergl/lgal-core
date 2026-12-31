@@ -61,6 +61,23 @@ def test_optional_parts(tree):
     text = (tree / "THIRD-PARTY-NOTICES.txt").read_text()
     for present in ("- joltwallet/littlefs (ESP-IDF port) 1.20.0\n", "littlefs port MIT text", "littlefs BSD text"):
         assert present in text
+    assert "LVGL" not in text
+
+
+def test_display(tree):
+    write(tree, {
+        "managed_components/espressif__cmake_utilities/idf_component.yml": "version: 0.5.3\n",
+        "managed_components/espressif__esp_lcd_st7796/idf_component.yml": "version: 1.5.0\n",
+        "managed_components/lvgl__lvgl/idf_component.yml": "version: 9.6.1\n",
+        "managed_components/lvgl__lvgl/LICENCE.txt": "LVGL MIT text\n",
+    })
+    notices.main()
+    text = (tree / "THIRD-PARTY-NOTICES.txt").read_text()
+    for present in ("- LVGL (display) 9.6.1\n", "LVGL MIT text", "- espressif/esp_lcd_st7796 1.5.0\n",
+                    "- Inter (font of the display) 4", "Copyright 2016 The Inter Project Authors", "SIL OPEN FONT LICENSE",
+                    "- Noto Sans CJK (Chinese font of the display) 2", "Copyright 2014-2019 Adobe"):
+        assert present in text
+    assert "cmake_utilities" not in text  # not in the image
 
 
 def test_web_ui(tree):

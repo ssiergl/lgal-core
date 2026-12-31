@@ -22,7 +22,7 @@ project(lgal_test)
 PROJECT = """
 macro(project name)
     get_directory_property(definitions COMPILE_DEFINITIONS)
-    message(STATUS "sdkconfig=[${SDKCONFIG}] defaults=[${SDKCONFIG_DEFAULTS}] definitions=[${definitions}]")
+    message(STATUS "sdkconfig=[${SDKCONFIG}] defaults=[${SDKCONFIG_DEFAULTS}] definitions=[${definitions}] components=[${EXTRA_COMPONENT_DIRS}]")
 endmacro()
 """
 
@@ -85,6 +85,25 @@ def test_without_submodules(build, repo):
     code, out = build()
     assert code != 0 and "brand/ is empty: the Git submodules are not checked out" in out
     assert build(f"-DLGAL_BRAND_DIR={repo}")[0] == 0  # the brand repository in another place
+
+
+def test_optional_parts(build, repo):
+    (repo / "CMakeLists.txt").write_text(DEVICE.replace("set(BOARD", "set(LGAL_OPTIONAL lgal_display)\nset(BOARD", 1))
+    code, out = build()
+    part = CORE / "optional/lgal_display"
+    assert code == 0
+    assert f"defaults=[{CORE}/sdkconfig.defaults;{part}/sdkconfig.defaults;sdkconfig.defaults]" in out
+    assert f"components=[{part}]" in out
+    (repo / "CMakeLists.txt").write_text(DEVICE.replace("set(BOARD", "set(LGAL_OPTIONAL lgal_radio)\nset(BOARD", 1))
+    code, out = build()
+    assert code != 0 and "Unknown LGAL_OPTIONAL 'lgal_radio', see optional/ in the core" in out
+
+
+def test_version_of_the_optional_parts():
+    """That of the core: the list of software of a device names both"""
+    versions = {f.parent.name: re.search(r'^version: "(.+)"$', f.read_text(), re.M).group(1)
+                for f in (CORE / "idf_component.yml", *CORE.glob("optional/*/idf_component.yml"))}
+    assert len(versions) > 1 and len(set(versions.values())) == 1, versions
 
 
 def test_common_settings():

@@ -13,7 +13,7 @@ namespace lgal::events {
 enum class By : uint8_t { Device, Browser, ApiKey };
 
 // What a "settings" event changed (its value; 0 = not recorded)
-enum Area : int32_t { kLanguage = 1, kTime = 2, kLed = 3, kName = 4 };
+enum Area : int32_t { kLanguage = 1, kTime = 2, kLed = 3, kName = 4, kDisplay = 5 };
 
 // code: "network", "mqtt", "settings", "time_set", "password", "key_added", "key_removed"
 using Hook = void (*)(const char* code, By by, int32_t value);

@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Lars Greiss / LG Aquatic Life
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The same version as the core
+version: "3.3.0"
+dependencies:
+  idf: ">=6.1"
+  lvgl/lvgl: "^9.6"
+  espressif/esp_lcd_st7796: "^1.5"
+# Own code of the firmware. Not in a file sbom.yml: the core around it would list it for every device
+sbom:
+  supplier: 'Organization: LG Aquatic Life'
+  license: GPL-3.0-or-later
+  copyright: 2026 Lars Greiss / LG Aquatic Life
+  virtpackages:
+    - src/fonts/sbom_inter.yml
+    - src/fonts/sbom_noto.yml
