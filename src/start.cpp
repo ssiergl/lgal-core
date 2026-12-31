@@ -5,7 +5,6 @@
 
 #include <atomic>
 #include <cstdio>
-#include <ctime>
 #include <utility>
 
 #include "esp_app_desc.h"
@@ -293,15 +292,7 @@ void status_light(bool critical, bool warning, const std::vector<std::string>& c
     led::set(State::IdleWlan, st.active == net::Iface::Wlan);
 
     // the night mode dims only the light of a device that has nothing to report
-    const timesync::Status now = timesync::status();
-    int minute = -1;
-    if (now.valid) {
-        const time_t t = static_cast<time_t>(now.utc);
-        tm local{};
-        localtime_r(&t, &local);
-        minute = local.tm_hour * 60 + local.tm_min;
-    }
-    led::set_idle_brightness(led::idle_brightness(settings::led_night(), minute));
+    led::set_idle_brightness(led::idle_brightness(settings::led_night(), timesync::local_minute()));
 }
 
 }  // namespace lgal::start

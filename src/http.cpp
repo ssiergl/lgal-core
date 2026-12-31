@@ -218,6 +218,12 @@ esp_err_t send_error(httpd_req_t* req, const char* status, const char* code, con
     return send_json(req, j.c_str(), status);
 }
 
+esp_err_t param_error(httpd_req_t* req, const char* field) {
+    Json j;
+    j.obj().obj("error").kv("code", "invalid_param").kv("message", field).kv("field", field).end().end();
+    return send_json(req, j.c_str(), "400 Bad Request");
+}
+
 namespace {
 
 enum class Param { Missing, Invalid, Ok };

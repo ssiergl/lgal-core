@@ -8,6 +8,13 @@ All notable changes to LGAL Core. The format follows
 [Semantic Versioning](https://semver.org/). The current version is in `idf_component.yml`, and
 every version has a tag `v<version>`.
 
+## Unreleased – 3.4.0
+
+### Added
+
+- `timesync::local_minute()`, `sysapi::write_night()` and `read_night()`: the night mode of the status LED, for other
+  lights of a device as well. `http::param_error()` answers a wrong value with the name of its field.
+
 ## 3.3.0 – 2026-12-30
 
 ### Added

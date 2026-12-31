@@ -47,6 +47,7 @@ void init(const RtcHooks& rtc, const char* default_tz, const char* default_ntp,
           bool (*tz_valid)(const char*) = nullptr);
 Status status();
 const char* source_str(Source s);
+int local_minute();  // of the day, -1 without a valid time
 
 // A time outside these limits is no time: before, the clock was never set; after, the two-digit
 // year of the usual clock modules (DS3231) ends.

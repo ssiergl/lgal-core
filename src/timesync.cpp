@@ -134,6 +134,15 @@ void periodic(void*) {
 }
 }  // namespace
 
+int local_minute() {
+    const Status now = status();
+    if (!now.valid) return -1;
+    const time_t t = static_cast<time_t>(now.utc);
+    tm local{};
+    localtime_r(&t, &local);
+    return local.tm_hour * 60 + local.tm_min;
+}
+
 const char* source_str(Source s) {
     switch (s) {
         case Source::Rtc: return "rtc";

@@ -35,6 +35,8 @@
 #include "esp_http_server.h"
 #include "esp_system.h"
 #include "lgal/json.h"
+#include "lgal/json_reader.h"
+#include "lgal/led_night.h"
 
 namespace lgal::sysapi {
 
@@ -61,5 +63,11 @@ void set_home_page(esp_err_t (*send)(httpd_req_t* req));
 void set_restart_hook(void (*prepare)());
 // The same restart, asked for by the device itself: the hook, then the restart
 [[noreturn]] void restart();
+
+// "night" in an answer: {"enabled", "start": "22:00", "end": "07:00", "brightness": percent, "active": is it now}
+void write_night(Json& j, const led::NightMode& n);
+// ... and its value in a request, where members may be missing: they stay as they are. nullptr = taken over,
+// otherwise which one is wrong ("night.start")
+const char* read_night(const JsonValue& v, led::NightMode* out);
 
 }  // namespace lgal::sysapi

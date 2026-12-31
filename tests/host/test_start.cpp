@@ -11,7 +11,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <ctime>
 #include <functional>
 #include <map>
 #include <string>
@@ -86,7 +85,7 @@ static struct Run {  // from one start to the next
     lgal::net::Status net;
     lgal::supply::Tracker supply;
     bool sense = false;
-    lgal::timesync::Status time{};
+    int minute = -1;  // local time
     lgal::led::NightMode night;
     lgal::button::Config button{};
     std::function<bool()> check;
@@ -242,7 +241,7 @@ namespace timesync {
 void init(const RtcHooks&, const char* tz, const char* ntp, bool (*)(const char*)) {
     call(std::string("timesync ") + tz + " " + ntp);
 }
-Status status() { return g_run.time; }
+int local_minute() { return g_run.minute; }
 }  // namespace timesync
 namespace http {
 static int s_server;
@@ -625,16 +624,13 @@ static void test_light() {
     // dimmed at night, once the time is known
     g_run.night = {true, 22 * 60, 7 * 60, 5};
     CHECK((start::status_light(false, false), g_run.idle) == 100);
-    g_run.time.valid = true;
-    g_run.time.utc = 1798585200;  // 2026-12-29T23:00:00Z
+    g_run.minute = 23 * 60;
     CHECK((start::status_light(false, false), g_run.idle) == 5);
-    g_run.time.utc += 9 * 3600;
+    g_run.minute = 8 * 60;
     CHECK((start::status_light(false, false), g_run.idle) == 100);
 }
 
 int main() {
-    setenv("TZ", "UTC0", 1);
-    tzset();
     test_normal();
     test_supply();
     test_missing_parts();

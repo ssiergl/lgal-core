@@ -53,6 +53,9 @@ esp_err_t send_json(httpd_req_t* req, const char* json, const char* status = "20
 // code: fixed, machine-readable identifier (snake_case) – the web UI
 // translates based on the code. message: English plain text for logs/developers.
 esp_err_t send_error(httpd_req_t* req, const char* status, const char* code, const char* message);
+// The same for a member of the body that is wrong ("night.start"): 400 invalid_param with its name in
+// "field", the page marks it
+esp_err_t param_error(httpd_req_t* req, const char* field);
 
 // Headers of an HTML page: only scripts of the firmware run in it (Content Security Policy,
 // tools/csp.py), and links to other sites do not tell them the address of the device.
