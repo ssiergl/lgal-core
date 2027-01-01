@@ -8,6 +8,12 @@ All notable changes to LGAL Core. The format follows
 [Semantic Versioning](https://semver.org/). The current version is in `idf_component.yml`, and
 every version has a tag `v<version>`.
 
+## Unreleased
+
+### Fixed
+
+- Web UI: the green and red messages in the cards have enough contrast in the light theme, too (WCAG AA, 4.5:1).
+
 ## 3.4.1 – 2026-12-31
 
 ### Changed

@@ -3,7 +3,7 @@
 
 // Every page and the dialogs are accessible, in the light and the dark theme (checks.js)
 import { accessibility } from '../checks.js';
-import { card, expect, fillLogin, open, proMode, test, unlockForTab } from '../fixtures.js';
+import { card, expect, fillLogin, message, open, proMode, test, unlockForTab } from '../fixtures.js';
 
 for (const theme of ['light', 'dark']) {
   test(`@axe the pages of the web UI (${theme})`, async ({ page }) => {
@@ -29,6 +29,21 @@ for (const theme of ['light', 'dark']) {
 }
 
 for (const theme of ['light', 'dark']) {
+  test(`@axe the messages of a card (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await open(page, '#/settings');
+    const c = card(page, 'Status LED');
+    await c.locator('.field').filter({ hasText: /^Night mode/ }).getByRole('radio', { name: 'On' }).click();
+    const found = [];
+    for (const [to, cls] of [['22:00', 'err'], ['06:00', 'ok']]) {  // from 22:00 as well, which is wrong
+      await c.getByLabel('To').fill(to);
+      await c.getByRole('button', { name: 'Save' }).click();
+      await expect(message(c)).toHaveClass(`msg ${cls}`);
+      found.push(...await accessibility(page, cls));
+    }
+    expect(found.join('\n')).toBe('');
+  });
+
   test.describe('without a sign-in', () => {
     test.use({ signedIn: false });
 

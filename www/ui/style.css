@@ -29,8 +29,9 @@
 .card .ok { color: var(--ok); }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .msg { margin-top: 10px; font-size: 13px; padding: 7px 10px; border-radius: 8px; white-space: pre-line; }
-.msg.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
-.msg.err { color: var(--err); background: color-mix(in srgb, var(--err) 10%, transparent); }
+/* a little of the text colour in it: on its own tint the plain colour has less than 4.5:1 in the light theme */
+.msg.ok { color: color-mix(in srgb, var(--ok) 85%, var(--text)); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.msg.err { color: color-mix(in srgb, var(--err) 85%, var(--text)); background: color-mix(in srgb, var(--err) 10%, transparent); }
 .bar { height: 6px; border-radius: 3px; background: var(--card-2); overflow: hidden; margin-top: 4px; }
 .bar i { display: block; height: 100%; border-radius: 3px; background: var(--acc); transition: width .3s ease; }
 .bar.indet i { width: 40% !important; animation: indet 1.4s ease-in-out infinite; }
