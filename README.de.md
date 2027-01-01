@@ -60,7 +60,7 @@ Das Gerät bringt mit:
 | `CONFIG_LGAL_DEVICE_TYPE` (z. B. `doser`): Hostname `lgal-<typ>-xxxx`, MQTT-Namensraum | `sdkconfig.defaults` |
 | `CONFIG_LGAL_DEVICE_KINDS` (z. B. `ph=pH,ec=EC`), nur wenn aus derselben Platine und Firmware mehrere Geräte entstehen: Der Hostname ist dann `lgal-<typ>-<art>-xxxx`, der Modellname `LGAL Meter pH`. `tools/provision.py --kind` hinterlegt, welches ein Gerät ist, und ändert es später | `sdkconfig.defaults` |
 | `CONFIG_LGAL_PRODUCT_NAME`: Name des mDNS-Dienstes, solange das Gerät keinen Namen hat | `sdkconfig.defaults` |
-| `CONFIG_LGAL_LED_ACTIVE_NAME` (z. B. `dosing`): Name des LED-Zustands in der API, solange das Gerät arbeitet, standardmäßig `active` | `sdkconfig.defaults` |
+| `CONFIG_LGAL_LED_ACTIVE_NAME` (z. B. `dosing`): Name des LED-Zustands in der API, solange das Gerät arbeitet, standardmäßig `active`, leer bei einem Gerät ohne diesen Zustand | `sdkconfig.defaults` |
 | `CONFIG_LGAL_OTA_SOURCE`, `CONFIG_LGAL_OTA_SOURCE_BETA`: Release-Manifeste | `sdkconfig.defaults` |
 | Die Platinen mit Modellname und Pins, die Modulvarianten, die Partitionstabelle ([Bauen](#bauen)) | `boards/`, `variants/`, `partitions.csv` |
 | `LGAL_OPTIONAL`: Teile des Core, die nicht jedes Gerät hat, bisher das [Display](#display) | `CMakeLists.txt` |
@@ -286,7 +286,8 @@ startApp({
   eines Geräts, das eines hat, Anmeldung, Netzwerk, MQTT, API-Schlüssel, Gerätename). `settings` ist
   eine Komponente mit den Karten des Geräts, `topics` nennt die MQTT-Topics, die es ergänzt. Die
   Status-LED nennt den Zustand des arbeitenden Geräts `led.s.active` und `led.n.active`, diese Texte
-  sind zum Ersetzen da.
+  sind zum Ersetzen da. Ohne einen solchen Zustand (`CONFIG_LGAL_LED_ACTIVE_NAME` ist leer) fehlt er in
+  der Erklärung der Farben.
 - **Wartung und Engineering:** `busy` sagt den Update-Karten, wann das Gerät arbeitet. `engineering`
   ist eine Komponente mit den Abschnitten der Engineering-Seite, die der Core zeigt, sobald der
   Bereich freigeschaltet ist.
