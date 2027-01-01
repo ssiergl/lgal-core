@@ -9,3 +9,5 @@ void vTaskDelay(TickType_t ticks);
 int xTaskCreate(void (*run)(void*), const char* name, uint32_t stack, void* arg, unsigned priority, TaskHandle_t* task);
 uint32_t ulTaskNotifyTake(int clear, TickType_t ticks);
 int xTaskNotifyGive(TaskHandle_t task);
+#define taskENTER_CRITICAL(mux) (void)(mux)
+#define taskEXIT_CRITICAL(mux) (void)(mux)

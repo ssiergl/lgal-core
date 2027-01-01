@@ -24,7 +24,8 @@ constexpr const char* kKeySetupDone = "setup_done";
 constexpr const char* kKeyLanguage = "lang";
 constexpr const char* kKeyLedNight = "led_night";
 char s_lang[4] = "";  // cache, empty = not loaded yet
-void (*s_reset_hook)() = nullptr;
+void (*s_reset_prepare)() = nullptr;
+void (*s_reset_keep)() = nullptr;
 std::atomic<bool> s_resetting{false};
 
 // LED night mode: read by the main loop, written by the HTTP task
@@ -155,16 +156,23 @@ esp_err_t set_led_night(const led::NightMode& n) {
     return ESP_OK;
 }
 
-void set_factory_reset_hook(void (*prepare)()) { s_reset_hook = prepare; }
+void set_factory_reset_hook(void (*prepare)(), void (*keep)()) {
+    s_reset_prepare = prepare;
+    s_reset_keep = keep;
+}
 bool resetting() { return s_resetting; }
 
 void factory_reset() {
     s_resetting = true;
-    if (s_reset_hook) s_reset_hook();
+    if (s_reset_prepare) s_reset_prepare();
     ESP_LOGW(TAG, "Factory reset: erasing NVS, data partition and crash report");
     ota::keep_pending_on_restart();  // a new firmware is checked again, not rolled back
     nvs_flash_deinit();
     nvs_flash_erase();
+    if (s_reset_keep && nvs_flash_init() == ESP_OK) {
+        s_reset_keep();
+        nvs_flash_deinit();  // the rest takes a while: nobody else stores something meanwhile
+    }
     erase_partition(ESP_PARTITION_SUBTYPE_ANY, "storage");
     // a copy of the memory at the crash: the Wi-Fi password or a sign-in can be in it
     erase_partition(ESP_PARTITION_SUBTYPE_DATA_COREDUMP, nullptr);

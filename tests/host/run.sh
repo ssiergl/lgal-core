@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Builds and runs the host tests of the core (no ESP-IDF needed): each suite with the
-# sources it tests, the parts of the core without ESP-IDF calls. Only the common start and
-# Home Assistant have some; tests/host/stubs stands in for them.
+# sources it tests, the parts of the core without ESP-IDF calls. Only the common start, the
+# settings and Home Assistant have some; tests/host/stubs stands in for them.
 #   tests/host/run.sh        tests
 #   SAN=1 tests/host/run.sh  under AddressSanitizer and UndefinedBehaviorSanitizer
 #   HOST_CXX=clang++ …       other compiler (default c++)
@@ -45,6 +45,7 @@ suite rtc rtc_core.cpp
 suite rtc_trim rtc_trim_core.cpp
 suite supply supply_core.cpp
 suite emergency emergency.cpp
+suite settings settings.cpp
 suite start start.cpp emergency.cpp supply_core.cpp json.cpp
 suite webfiles webfiles_core.cpp
 suite entropy

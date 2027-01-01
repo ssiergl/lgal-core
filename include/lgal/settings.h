@@ -31,9 +31,10 @@ esp_err_t set_led_night(const led::NightMode& n);  // ESP_ERR_INVALID_ARG if !le
 // then reboot. Does not return. Used by POST /api/v1/system/factory_reset (sysapi.h) and by the
 // device for its button.
 [[noreturn]] void factory_reset();
-// Called first in factory_reset(), e.g. to stop the actuators and to clear what the device keeps
-// elsewhere, as in an EEPROM.
-void set_factory_reset_hook(void (*prepare)());
+// For factory_reset(). prepare is called first, e.g. to stop the actuators and to clear what the device
+// keeps elsewhere, as in an EEPROM. keep is called once NVS is empty and ready again: what must not get
+// lost with the settings is stored there once more. Either may be nullptr.
+void set_factory_reset_hook(void (*prepare)(), void (*keep)() = nullptr);
 // factory_reset() is at work and restarts the device: nothing else may restart it before
 bool resetting();
 

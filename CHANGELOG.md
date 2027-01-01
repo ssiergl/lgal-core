@@ -14,6 +14,8 @@ every version has a tag `v<version>`.
 
 - `CONFIG_LGAL_LED_ACTIVE_NAME` may be empty, for a device whose light has no state for being at work. The
   explanation of the colours in the settings does not mention it then (`active_name` of `GET /api/v1/system/led`).
+- `settings::set_factory_reset_hook()` takes a second function, called when the settings are erased: there a device
+  stores once more what must not get lost with them, such as something it has to put right after the restart.
 
 ### Fixed
 
