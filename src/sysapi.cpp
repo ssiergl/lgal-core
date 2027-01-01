@@ -394,7 +394,8 @@ esp_err_t put_time(httpd_req_t* req) {
 
 esp_err_t send_led(httpd_req_t* req) {
     Json j;
-    j.obj().kv("shown", led::shown_state()).kv("idle_brightness", static_cast<int64_t>(led::idle_brightness()));
+    j.obj().kv("shown", led::shown_state()).kv("active_name", CONFIG_LGAL_LED_ACTIVE_NAME);
+    j.kv("idle_brightness", static_cast<int64_t>(led::idle_brightness()));
     write_night(j, settings::led_night());
     j.end();
     return http::send_json(req, j.c_str());

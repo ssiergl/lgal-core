@@ -42,7 +42,7 @@ const kColor = {
   idle: '#22c55e', idle_lan: '#22c55e', idle_wlan: '#22c55e', boot: '#ffffff', button_ap: '#ffffff', button_reset: '#ff3b30',
   off: 'transparent',
 };
-// The state of the device at work has the name the device gives it (CONFIG_LGAL_LED_ACTIVE_NAME)
+// The state of the device at work has the name the device gives it (CONFIG_LGAL_LED_ACTIVE_NAME), '' without one
 const stateOf = s => (s in kColor ? s : 'active');
 const kLevels = [0, 10, 25, 50];
 const fieldKey = { 'night.start': 'led.from', 'night.end': 'led.to', 'night.brightness': 'led.bright' };
@@ -112,7 +112,7 @@ export function LedCard() {
     <p class="led-now"><${Dot} s=${shown}/><span><span class="mut">${t('led.now')}:</span> ${t('led.n.' + shown)}${dim && html` <span class="mut">(${dim})</span>`}
       ${(shown === 'critical' || shown === 'warning') && html`<br/><span class="small mut">${t('led.why')}</span>`}</span></p>
     <details class="led-legend"><summary class="small">${t('led.legend')}</summary>
-      <ul>${kLegend.map(s => html`<li><${Dot} s=${s}/><span class="small">${t('led.s.' + s)}</span></li>`)}</ul>
+      <ul>${kLegend.filter(s => s !== 'active' || L.active_name).map(s => html`<li><${Dot} s=${s}/><span class="small">${t('led.s.' + s)}</span></li>`)}</ul>
     </details>
     <${NightFields} d=${d} set=${set} hint=${t('led.night.hint')} bright=${t('led.bright')} levels=${kLevels}/>
     <${SaveBar} busy=${busy} dirty=${dirty} onDiscard=${() => { setDraft(draftOf(L)); msg.clear(); }}/>

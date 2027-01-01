@@ -399,7 +399,7 @@ def night_json(night):
 
 def led_json():
     night = night_json(LED)
-    return {"shown": "warning", "idle_brightness": LED["brightness"] if night["active"] else 100, "night": night}
+    return {"shown": "warning", "active_name": device.led_active(), "idle_brightness": LED["brightness"] if night["active"] else 100, "night": night}
 
 
 def display_json():

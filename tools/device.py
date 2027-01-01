@@ -7,8 +7,9 @@ components/lgal_core, or the folder in LGAL_DEVICE_ROOT.
 
 What differs from device to device is read from its own files, so that no tool has to know a
 device: the name of the firmware image from project() in CMakeLists.txt, the device type of the
-host name from CONFIG_LGAL_DEVICE_TYPE, the kinds of the device from CONFIG_LGAL_DEVICE_KINDS and the
-folder of the web UI from CONFIG_LGAL_WEB_UI_DIR in sdkconfig.defaults, the model name from boards/.
+host name from CONFIG_LGAL_DEVICE_TYPE, the kinds of the device from CONFIG_LGAL_DEVICE_KINDS, the name
+of the LED state at work from CONFIG_LGAL_LED_ACTIVE_NAME and the folder of the web UI from
+CONFIG_LGAL_WEB_UI_DIR in sdkconfig.defaults, the model name from boards/.
 
 Usage: device.py root|project|type     (for shell scripts)
 """
@@ -55,13 +56,13 @@ def device_type() -> str:
     return _read("sdkconfig.defaults", r'^CONFIG_LGAL_DEVICE_TYPE="([^"]+)"')
 
 
-def _optional(key: str) -> str:
-    """Value of a text option in sdkconfig.defaults, "" when it is not set (and for a core on its own)."""
+def _optional(key: str, default: str = "") -> str:
+    """Value of a text option in sdkconfig.defaults, the default when it is not set (and for a core on its own)."""
     path = ROOT / "sdkconfig.defaults"
     if not path.is_file():
-        return ""
+        return default
     m = re.search(rf'^{key}="([^"]*)"', path.read_text(encoding="utf-8"), re.M)
-    return m[1] if m else ""
+    return m[1] if m else default
 
 
 def kinds() -> dict[str, str]:
@@ -73,6 +74,11 @@ def kinds() -> dict[str, str]:
 def hostname(short_id: str, kind: str = "") -> str:
     """Factory host name of a device, as in lgal::devname::factory_host: "lgal-meter-ph-eeff"."""
     return "-".join(part for part in ("lgal", device_type(), kind, short_id) if part)
+
+
+def led_active() -> str:
+    """Name of the LED state while the device is at work: "dosing", "" for a device without that state."""
+    return _optional("CONFIG_LGAL_LED_ACTIVE_NAME", "active")
 
 
 def board() -> str:

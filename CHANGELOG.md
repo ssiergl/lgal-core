@@ -10,6 +10,11 @@ every version has a tag `v<version>`.
 
 ## Unreleased
 
+### Added
+
+- `CONFIG_LGAL_LED_ACTIVE_NAME` may be empty, for a device whose light has no state for being at work. The
+  explanation of the colours in the settings does not mention it then (`active_name` of `GET /api/v1/system/led`).
+
 ### Fixed
 
 - Web UI: the green and red messages in the cards have enough contrast in the light theme, too (WCAG AA, 4.5:1).

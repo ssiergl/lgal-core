@@ -44,3 +44,15 @@ test('now, legend and night mode', async ({ page }) => {
   await c.getByRole('button', { name: 'Discard' }).click();
   await expect(from).toHaveValue('21:30');
 });
+
+test('a device without a state of its own at work', async ({ page }) => {
+  await page.route('**/api/v1/system/led', async route => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...await answer.json(), active_name: '' } });
+  });
+  await open(page, '#/settings');
+  const c = card(page, 'Status LED');
+  await c.getByText('What the colours mean').click();
+  await expect(c.locator('.led-legend li')).toHaveCount(6);
+  await expect(c.locator('.led-legend')).not.toContainText('Blue');
+});

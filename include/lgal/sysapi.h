@@ -23,7 +23,7 @@
 //                                   string, NTP host ("" = off), manual time (tertiary
 //                                   source) as UTC seconds or as device wall time
 //                                   "YYYY-MM-DDTHH:MM[:SS]"
-//   GET    /api/v1/system/led       state shown by the RGB light, night mode
+//   GET    /api/v1/system/led       state shown by the RGB light, name of the one at work, night mode
 //   PUT    /api/v1/system/led       {"night":{"enabled"?, "start"?, "end"?, "brightness"?}}
 //   GET    /api/v1/system/device    device name, host name
 //   PUT    /api/v1/system/device    {"name"?, "own_hostname"?} "" = no name / from the name

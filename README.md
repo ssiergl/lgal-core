@@ -59,7 +59,7 @@ The device provides:
 | `CONFIG_LGAL_DEVICE_TYPE` (e.g. `doser`): host name `lgal-<type>-xxxx`, MQTT namespace | `sdkconfig.defaults` |
 | `CONFIG_LGAL_DEVICE_KINDS` (e.g. `ph=pH,ec=EC`), only when several devices are built from the same board and firmware: the host name is then `lgal-<type>-<kind>-xxxx`, the model name `LGAL Meter pH`. `tools/provision.py --kind` stores which one a device is and changes it later | `sdkconfig.defaults` |
 | `CONFIG_LGAL_PRODUCT_NAME`: mDNS service name until the device has a name | `sdkconfig.defaults` |
-| `CONFIG_LGAL_LED_ACTIVE_NAME` (e.g. `dosing`): API name of the LED state while the device is at work, `active` by default | `sdkconfig.defaults` |
+| `CONFIG_LGAL_LED_ACTIVE_NAME` (e.g. `dosing`): API name of the LED state while the device is at work, `active` by default, empty for a device without that state | `sdkconfig.defaults` |
 | `CONFIG_LGAL_OTA_SOURCE`, `CONFIG_LGAL_OTA_SOURCE_BETA`: release manifests | `sdkconfig.defaults` |
 | The circuit boards with model name and pins, the module variants, the partition table ([Build](#build)) | `boards/`, `variants/`, `partitions.csv` |
 | `LGAL_OPTIONAL`: parts of the core that not every device has, so far the [display](#display) | `CMakeLists.txt` |
@@ -275,7 +275,8 @@ startApp({
 - **Settings:** the page has the cards of the core (appearance, time, status LED, the display of a device
   that has one, sign-in, network, MQTT, API keys, device name). `settings` is a component with the cards
   of the device, `topics` lists the MQTT topics it adds. The status LED calls the state of the device at
-  work `led.s.active` and `led.n.active`, texts to replace.
+  work `led.s.active` and `led.n.active`, texts to replace. Without such a state
+  (`CONFIG_LGAL_LED_ACTIVE_NAME` is empty) the explanation of the colours leaves it out.
 - **Maintenance and engineering:** `busy` tells the update cards when the device is at work.
   `engineering` is a component with the sections of the engineering page, which the core shows once
   the area is unlocked.

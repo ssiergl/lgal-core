@@ -29,6 +29,15 @@ def test_kinds(repo):
     assert device.kinds() == {}
 
 
+def test_led_active(repo):
+    config = repo / "sdkconfig.defaults"
+    text = config.read_text(encoding="utf-8")
+    assert device.led_active() == "active"  # the default of Kconfig
+    for name in ("dosing", ""):
+        config.write_text(f'{text}CONFIG_LGAL_LED_ACTIVE_NAME="{name}"\n', encoding="utf-8")
+        assert device.led_active() == name
+
+
 def test_board(repo):
     with (repo / "CMakeLists.txt").open("a") as f:
         f.write('set(BOARD "x1v1" CACHE STRING "Board the firmware is built for, see boards/")\n')
