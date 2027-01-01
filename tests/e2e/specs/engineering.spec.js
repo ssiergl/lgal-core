@@ -40,7 +40,9 @@ test('it closes with the button and with the tab', async ({ page }) => {
   // a new tab did not unlock it: it locks what an earlier one left open
   await unlockEngineering(page);
   const tab = await page.context().newPage();
+  const locked = tab.waitForResponse(r => r.request().method() === 'DELETE' && r.url().endsWith('/auth/engineering'));
   await open(tab);
+  await locked;
   await open(tab, '#/engineering');
   await expect(tab.getByText('The engineering area is locked.')).toBeVisible();
 });
