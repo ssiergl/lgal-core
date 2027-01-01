@@ -63,3 +63,30 @@ test('setup wizard from the factory state', async ({ page }) => {
   await expect(page).not.toHaveURL(/\/setup|\/login/);
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
 });
+
+// A slow connection: the languages are there, but what the device says about its password is not yet
+const pickEarly = async page => {
+  let arrive;
+  const answer = new Promise(resolve => { arrive = resolve; });
+  await page.route('**/api/v1/auth/status', async route => { await answer; await route.continue(); });
+  await page.goto('setup');
+  await page.locator('#langs').getByRole('button', { name: 'Deutsch' }).click();
+  await expect(page.locator('h1')).toHaveText('Einrichtung');
+  arrive();
+  await expect(page.locator('#stepno')).toHaveText('Schritt 2 von 5');
+};
+
+test('a language picked while the wizard still loads', async ({ page }) => {
+  await pickEarly(page);
+  await expect(page.locator('#pw0')).toBeFocused();
+});
+
+test.describe('on a device in use', () => {
+  test.use({ state: {}, signedIn: true });
+
+  test('a language picked while the wizard still loads is stored', async ({ page }) => {
+    await pickEarly(page);
+    await expect(page.locator('#pw_set')).toBeVisible();
+    await expect.poll(async () => (await get(page, 'system/language')).language).toBe('de');
+  });
+});

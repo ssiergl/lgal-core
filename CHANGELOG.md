@@ -13,6 +13,8 @@ every version has a tag `v<version>`.
 ### Fixed
 
 - Web UI: the green and red messages in the cards have enough contrast in the light theme, too (WCAG AA, 4.5:1).
+- Setup: a language that is picked while the page still loads counts. On a slow connection the wizard went back to
+  the first step, and it had to be picked again.
 
 ## 3.4.1 – 2026-12-31
 
